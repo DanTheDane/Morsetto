@@ -60,6 +60,14 @@ kbd { font: .8em ui-monospace, monospace; border: 1px solid currentColor; border
 #transcript { justify-self: stretch; margin: 1rem 0 0; font: 1.05rem/1.5 ui-monospace, monospace; color: var(--soft); max-height: 6rem; overflow-y: auto; overflow-wrap: anywhere; }
 #transcript:empty { display: none; }
 
+#qso { align-self: stretch; justify-self: stretch; height: 20rem; overflow-y: auto; margin: 1rem 0 .5rem; text-align: left; font: 1.15rem/1.5 ui-monospace, monospace; }
+#qso p { margin: 0 0 .5rem; padding-left: 4rem; overflow-wrap: anywhere; color: var(--soft); }
+#qso .bot { color: var(--ink); font-weight: 600; }
+#qso span { float: left; margin-left: -4rem; font: .92rem/1.85 system-ui, sans-serif; color: var(--soft); }
+#crib { margin: 0 0 1rem; min-height: 3rem; color: var(--soft); }
+#crib b { font: 1.05rem ui-monospace, monospace; color: var(--accent); }
+body[data-view=qso] #stage { grid-template-rows: auto auto auto 3.5rem; }
+
 #message, #advance { padding: .75rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; background: var(--panel); margin: 1rem 0 0; }
 #message { border-left-color: var(--wrong); }
 #progress { margin-top: 1rem; }
@@ -80,7 +88,7 @@ fieldset { border: 0; border-bottom: 1px solid var(--line); margin: 0 0 1rem; pa
 legend { font-weight: 600; padding: 0; margin-bottom: .4rem; }
 aside label > span { display: flex; justify-content: space-between; font-size: .92rem; }
 aside output { color: var(--soft); font-variant-numeric: tabular-nums; }
-aside select, aside textarea, aside input[type=range] { width: 100%; margin: .15rem 0 0; }
+aside select, aside textarea, aside input[type=text], aside input[type=range] { width: 100%; margin: .15rem 0 0; }
 aside label.check { display: flex; gap: .5rem; align-items: center; font-size: .92rem; }
 .keys { display: flex; gap: .5rem; align-items: center; font-size: .92rem; }
 .keys button { flex: 1; min-width: 0; }

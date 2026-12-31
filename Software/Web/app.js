@@ -11,6 +11,7 @@ const DEFAULTS = {
   wpm: 15, charGap: 3, wordGap: 7, adaptSpeed: false,
   set: 'lesson', own: [], echoContent: 'groups', listenContent: 'groups', size: '1', wordLength: 'any', region: 0, ownText: '', max: 0,
   prompting: 'sound', repeats: 3, thinkSeconds: 5, after: 'go', show: 'after', twice: false,
+  qsoKind: 'sota', qsoLevel: 'beginner', qsoShow: 'sounding', qsoCrib: true, myCall: '', myName: '', myQth: '', myRig: '', myAnt: '',
   volume: 6, pitch: 620, ownPitch: 1, signals: true, mode: 'A', ditPercent: 75, dahPercent: 45, latency: 50, charPause: 0,
   dit: { code: 'BracketLeft', label: 'å  or  [' }, dah: { code: 'BracketRight', label: '¨  or  ]' },
 };
@@ -28,12 +29,14 @@ function change(values) {
 
 // The inputs whose id is the name of a setting
 const INPUTS = ['wpm', 'charGap', 'wordGap', 'adaptSpeed', 'set', 'sequence', 'size', 'wordLength', 'region', 'ownText', 'max', 'prompting', 'repeats',
-  'thinkSeconds', 'after', 'show', 'twice', 'volume', 'pitch', 'ownPitch', 'signals', 'mode', 'ditPercent', 'dahPercent', 'latency', 'charPause'];
+  'thinkSeconds', 'after', 'show', 'twice', 'volume', 'pitch', 'ownPitch', 'signals', 'mode', 'ditPercent', 'dahPercent', 'latency', 'charPause',
+  'qsoKind', 'qsoLevel', 'qsoShow', 'qsoCrib', 'myCall', 'myName', 'myQth', 'myRig', 'myAnt'];
 const UNITS = { wpm: ' wpm', charGap: ' dits', wordGap: ' dits', volume: '', pitch: ' Hz', ditPercent: '%', dahPercent: '%', latency: '%' };
 for (const [key, { name }] of Object.entries(M32Morse.KOCH)) $('sequence').add(new Option(name, key));
+for (const [key, { name }] of Object.entries(M32QsoBot.KINDS)) $('qsoKind').add(new Option(name, key));
 for (const id of INPUTS) {
   const input = $(id), isNumber = typeof DEFAULTS[id] === 'number';
-  input.addEventListener(input.type === 'range' || id === 'ownText' ? 'input' : 'change', () => {
+  input.addEventListener(input.type === 'range' || input.type === 'text' || id === 'ownText' ? 'input' : 'change', () => {
     change({ [id]: input.type === 'checkbox' ? input.checked : isNumber ? +input.value : input.value });
     if (['set', 'sequence', 'size', 'wordLength', 'region', 'ownText'].includes(id)) newContent();
   });
@@ -119,9 +122,10 @@ async function wakeSound() {
 }
 
 function sendSettings() {
-  const own = ['echo', 'learn'].includes(settings.view) ? settings.ownPitch : 0;
+  const own = ['echo', 'learn', 'qso'].includes(settings.view) ? settings.ownPitch : 0;
   node?.port.postMessage({ wpm: settings.wpm, volume: 0.6 * (settings.volume / 10) ** 2, pitch: settings.pitch * (18 / 17) ** own,
-    ditPercent: settings.ditPercent, dahPercent: settings.dahPercent, latency: settings.latency / 100, charPause: settings.charPause });
+    ditPercent: settings.ditPercent, dahPercent: settings.dahPercent, latency: settings.latency / 100, charPause: settings.charPause,
+    wordGap: settings.view === 'qso' ? 6 : 7 });       // a contact should survive slightly tight word spacing
 }
 function sendMode() { node?.port.postMessage({ mode: settings.mode }); }      // apart, because it interrupts the keyer
 
@@ -134,10 +138,13 @@ const SIGNALS = { true: [[440, 0.1], [587, 0.197]], false: [[366, 0.1], [330, 0.
 function fromKeyer(e) {
   if (e.type === 'element') practice?.element?.();
   else if (e.type === 'char') {
-    const token = M32Morse.TOKENS[e.code] || '*';
+    const token = M32Morse.TOKENS[e.code] || (settings.view === 'qso' && /^\.{6,}$/.test(e.code) ? '<err>' : '*');     // a long run of dits: a correction
     if (settings.view === 'keyer') { free = (free + token).slice(-300); render(); }
     else practice?.character?.(token);
-  } else if (e.type === 'word' && settings.view === 'keyer') { free += ' '; render(); }
+  } else if (e.type === 'word') {
+    if (settings.view === 'keyer') { free += ' '; render(); }
+    else practice?.endWord?.();
+  }
   else if (e.type === 'mark' && e.id === playId) practice?.mark?.(e.mark);
   else if (e.type === 'played' && e.id === playId) practice?.played();
 }
@@ -161,11 +168,26 @@ const io = {
   timers: { set: (fn, seconds) => setTimeout(fn, seconds * 1000), clear: (id) => clearTimeout(id) },
 };
 
+// The contact stands still while the page is not in front
+const TICK = 0.05;
+setInterval(() => { if (document.hasFocus()) practice?.tick?.(TICK); }, TICK * 1000);
+
+function newBot() {
+  let whole = null;
+  return new M32QsoBot.Bot({
+    get corpus() { return whole ||= new E.Corpus(corpus); },
+    rng: Math.random, stop: io.stop, changed: io.changed,
+    play: (tokens, wpm) => play([[0, 0.3], ...M32Morse.notes(tokens, { wpm, hz: settings.pitch, charGap: settings.charGap, wordGap: settings.wordGap })], true),
+    settings: () => ({ kind: settings.qsoKind, level: settings.qsoLevel, wpm: settings.wpm, call: settings.myCall.trim(), name: settings.myName.trim(),
+      qth: settings.myQth.trim(), rig: settings.myRig.trim(), ant: settings.myAnt.trim() }),
+  });
+}
+
 function show(view) {
   practice?.pause();
   settings.view = view;
   practice = view === 'listen' ? new M32Practice.Listening(io)
-    : view === 'learn' || view === 'echo' ? new M32Practice.Practice(io, { learn: view === 'learn' }) : null;
+    : view === 'learn' || view === 'echo' ? new M32Practice.Practice(io, { learn: view === 'learn' }) : view === 'qso' ? newBot() : null;
   tally = { right: 0, all: 0 };
   say('');
   newContent();
@@ -174,8 +196,11 @@ function show(view) {
 
 async function toggle() {
   say('');
+  const asleep = context?.state !== 'running';
   await wakeSound();
-  if (!practice) return;
+  if (asleep) await new Promise((done) => setTimeout(done, 500));    // its clock is uneven at first, which garbles keying
+  if (!practice || (asleep && practice.state !== 'idle')) return;     // a second click came first
+  if (settings.view === 'qso' && !corpus) return say('The list of stations could not be loaded. Reload the page.');
   if (practice.state === 'waiting') practice.next();
   else if (practice.state === 'idle') { tally = { right: 0, all: 0 }; $('typed').value = ''; practice.start(); }
   else practice.pause();
@@ -239,7 +264,7 @@ document.addEventListener('keyup', (e) => {
   const name = ['dit', 'dah'].find((n) => settings[n].code === e.code);
   if (name && held.has(name)) { e.preventDefault(); paddle(name, false); }
 });
-addEventListener('blur', () => { for (const name of [...held]) paddle(name, false); if (settings.view !== 'listen') practice?.pause(); });
+addEventListener('blur', () => { for (const name of [...held]) paddle(name, false); if (!['listen', 'qso'].includes(settings.view)) practice?.pause(); });
 
 for (const b of document.querySelectorAll('[data-key]'))
   b.onclick = () => { capturing = b.dataset.key; say(''); render(); };
@@ -258,7 +283,33 @@ function codeOf(tokens) {
 
 const PHASES = { prompt: 'Listen', answer: 'Key it', playing: 'Listen', waiting: 'Press Enter for the next one', typing: 'What was it?' };
 
+const QSO_PHASES = { opening: 'Call CQ, or wait to be the one who answers', sending: 'Listen', expect: 'Your turn' };
+
+function renderQso() {
+  const bot = practice, running = bot.state !== 'idle', done = bot.contacts ? ` ${bot.contacts} contact${bot.contacts === 1 ? '' : 's'}.` : '';
+  $('phase').textContent = bot.state === 'opening' && bot.step[0] === 'cqLoop' ? 'Call CQ for the next contact' : QSO_PHASES[bot.state]
+    || (bot.result ? bot.result + done : 'Make contact with a station that answers what you key. Nothing goes on the air.');
+  $('qso').replaceChildren(...bot.log.map((over) => {
+    const mine = over.from === 'you', hidden = !mine && running && (settings.qsoShow === 'end' || (settings.qsoShow === 'after' && !over.done));
+    const line = Object.assign(document.createElement('p'), { className: over.from });
+    line.append(Object.assign(document.createElement('span'), { textContent: mine ? 'You' : 'They' }),
+      mine ? over.text : hidden ? '…' : (running && !over.done ? over.tokens.slice(0, over.sounded) : over.tokens).join('') || '…');
+    return line;
+  }));
+  $('qso').scrollTop = 1e6;
+  const crib = settings.qsoCrib ? bot.suggestion(settings.qsoShow === 'end') : '';
+  $('crib').hidden = !settings.qsoCrib;
+  $('crib').replaceChildren(...(crib ? ['For example: ', Object.assign(document.createElement('b'), { textContent: crib })] : []));
+  $('go').hidden = false;
+  $('go').textContent = running ? 'Stop' : bot.result ? 'New contact' : 'Start';
+  $('tally').textContent = running ? `They send at ${bot.wpm} wpm.${done}` : '';
+}
+
 function renderStage() {
+  const qso = settings.view === 'qso';
+  for (const id of ['prompt', 'code', 'answer', 'transcript']) $(id).hidden = qso;
+  $('qso').hidden = $('crib').hidden = !qso;
+  if (qso) { $('typing').hidden = $('again').hidden = $('clear').hidden = true; renderQso(); return; }
   const { view } = settings, p = practice, state = p?.state, running = p && state !== 'idle', listen = view === 'listen';
   const typing = listen && settings.after === 'type';
   let shown = null;

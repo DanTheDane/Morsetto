@@ -266,6 +266,7 @@ function worklet(parts) {
           if (data.dahPercent !== undefined) this.keyer.dahPercent = data.dahPercent;
           if (data.latency !== undefined) this.keyer.latency = data.latency;
           if (data.charPause !== undefined) this.keyer.charPause = data.charPause;
+          if (data.wordGap) this.keyer.wordGap = data.wordGap;
           if (data.volume !== undefined) this.tone.volume = data.volume;
           if (data.extraDelay !== undefined) this.extraDelay = data.extraDelay * sampleRate;
         }

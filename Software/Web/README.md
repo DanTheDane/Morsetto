@@ -21,6 +21,7 @@ others under *Paddle*. Settings and results are kept in the browser, for this ad
 | `morse.js` | the code, the Koch sequences, text to notes |
 | `practice.js` | the practice runs: Echo trainer and Learn a character, and Listening |
 | `content.js`, `abbreviations.js` | what comes next: characters, words, call signs, sentences, your own text |
+| `qsobot.js` | the QSO partner: what it sends, what it understands, whose turn it is |
 | `stats.js`, `progress.js` | the numbers and the charts of the Progress page |
 | `app.js`, `index.html`, `style.css` | the page |
 | `keyer-test.html` | measures the delay from key press to sound |
@@ -30,6 +31,12 @@ Word list, scoring, choice of weak characters and storage come from the M32 Trai
 The keyer follows `doPaddleIambic()` in `m32_v6.ino`, the Echo Trainer `echoTrainerEval()`.
 Differences: weak characters always come up more often; an answer as long as the prompt counts after 2.5 dits instead of 8;
 three prompts in a row without an answer pause the run.
+
+The QSO partner follows `MorseQsoBot.cpp` and `MorseQsoBotMatch.h`. Differences: `73` ends an over only after a second's pause,
+so that a sign-off is not cut short; `qrs` or `qrq` alone repeats the last over at the new speed; `name?`, `nr?` and the like ask
+for one item (also exchange, rig, antenna, weather, age), and `rpt qth` gives the town in a Standard QSO; `k` also ends an over without a report; station details get the normal
+time to answer; in a contest the other station also calls CQ after 5 seconds; it follows your speed setting during a contact;
+a word ends after 6 dits instead of 7.
 
 ## Tests
 

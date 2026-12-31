@@ -14,6 +14,7 @@
     <button data-mode="learn">Learn a character</button>
     <button data-mode="echo">Echo trainer</button>
     <button data-mode="listen">Listening</button>
+    <button data-mode="qso">QSO partner</button>
     <button data-mode="keyer">Free keying</button>
     <button data-mode="progress">Progress</button>
   </nav>
@@ -25,6 +26,8 @@
     <div id="prompt"></div>
     <div id="code" aria-hidden="true"></div>
     <p id="answer"></p>
+    <div id="qso" tabindex="0" role="log" aria-label="The contact"></div>
+    <p id="crib"></p>
     <form id="typing"><input id="typed" type="text" aria-label="What you heard" placeholder="Type what you hear" autocomplete="off" autocapitalize="off" spellcheck="false">
       <button>Check</button></form>
     <div id="controls">
@@ -77,8 +80,8 @@
   <fieldset>
     <legend>Speed</legend>
     <label><span>Speed <output data-for="wpm"></output></span><input type="range" id="wpm" min="5" max="50"></label>
-    <label data-in="echo listen"><span>Gap between characters <output data-for="charGap"></output></span><input type="range" id="charGap" min="3" max="20"></label>
-    <label data-in="listen"><span>Gap between words <output data-for="wordGap"></output></span><input type="range" id="wordGap" min="7" max="60"></label>
+    <label data-in="echo listen qso"><span>Gap between characters <output data-for="charGap"></output></span><input type="range" id="charGap" min="3" max="20"></label>
+    <label data-in="listen qso"><span>Gap between words <output data-for="wordGap"></output></span><input type="range" id="wordGap" min="7" max="60"></label>
     <label class="check" data-in="echo"><input type="checkbox" id="adaptSpeed"> Faster when right, slower when wrong</label>
   </fieldset>
   <fieldset data-in="echo listen">
@@ -107,11 +110,27 @@
     <label><span>Time to start answering</span><select id="thinkSeconds"><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option>
       <option value="0">No limit</option></select></label>
   </fieldset>
+  <fieldset data-in="qso">
+    <legend>Contact</legend>
+    <label><span>Kind</span><select id="qsoKind"></select></label>
+    <label><span>The other operator</span><select id="qsoLevel"><option value="beginner">Patient, always at your speed</option><option value="intermediate">Average</option>
+      <option value="advanced">Brisk, often at another speed</option></select></label>
+    <label><span>Show what they send</span><select id="qsoShow"><option value="sounding">While it sounds</option><option value="after">After each over</option><option value="end">When the contact is over</option></select></label>
+    <label class="check"><input type="checkbox" id="qsoCrib"> Suggest what to send</label>
+  </fieldset>
+  <fieldset data-in="qso">
+    <legend>Your station</legend>
+    <label><span>Call sign</span><input type="text" id="myCall" placeholder="oe1xxx" autocomplete="off" spellcheck="false"></label>
+    <label><span>Name</span><input type="text" id="myName" autocomplete="off" spellcheck="false"></label>
+    <label><span>Town (QTH)</span><input type="text" id="myQth" autocomplete="off" spellcheck="false"></label>
+    <label><span>Rig</span><input type="text" id="myRig" autocomplete="off" spellcheck="false"></label>
+    <label><span>Antenna</span><input type="text" id="myAnt" autocomplete="off" spellcheck="false"></label>
+  </fieldset>
   <fieldset>
     <legend>Sound</legend>
     <label><span>Volume <output data-for="volume"></output></span><input type="range" id="volume" min="0" max="10"></label>
     <label><span>Pitch <output data-for="pitch"></output></span><input type="range" id="pitch" min="300" max="900" step="10"></label>
-    <label data-in="echo learn"><span>Your own keying</span><select id="ownPitch"><option value="0">Same pitch</option><option value="1">Slightly higher</option><option value="-1">Slightly lower</option></select></label>
+    <label data-in="echo learn qso"><span>Your own keying</span><select id="ownPitch"><option value="0">Same pitch</option><option value="1">Slightly higher</option><option value="-1">Slightly lower</option></select></label>
     <label class="check" data-in="echo learn"><input type="checkbox" id="signals"> Sound for right and wrong</label>
   </fieldset>
   <fieldset>
@@ -141,6 +160,7 @@
 <script src="abbreviations.js"></script>
 <script src="content.js"></script>
 <script src="practice.js"></script>
+<script src="qsobot.js"></script>
 <script src="stats.js"></script>
 <script src="progress.js"></script>
 <script src="app.js"></script>
