@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morserino</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Morserino</h1>
+  <nav id="modes" aria-label="Mode">
+    <button data-mode="learn">Learn a character</button>
+    <button data-mode="echo">Echo trainer</button>
+    <button data-mode="listen">Listening</button>
+    <button data-mode="keyer">Free keying</button>
+    <button data-mode="progress">Progress</button>
+  </nav>
+</header>
+
+<main>
+  <section id="stage" aria-label="Practice">
+    <p id="phase" role="status"></p>
+    <div id="prompt"></div>
+    <div id="code" aria-hidden="true"></div>
+    <p id="answer"></p>
+    <form id="typing"><input id="typed" type="text" aria-label="What you heard" placeholder="Type what you hear" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button>Check</button></form>
+    <div id="controls">
+      <button id="go" class="primary"></button>
+      <button id="again">Play again <kbd>R</kbd></button>
+      <button id="clear">Clear</button>
+      <span id="tally"></span>
+    </div>
+    <p id="transcript"></p>
+  </section>
+
+  <p id="message" role="alert" hidden></p>
+  <p id="advance" hidden><span></span> <button>Go to the next lesson</button></p>
+
+  <section id="koch" aria-labelledby="kochTitle">
+    <div class="row">
+      <h2 id="kochTitle"></h2>
+      <label id="setRow">Practise <select id="set"><option value="lesson">the Koch lesson</option><option value="own">my own set</option></select></label>
+      <label>Order <select id="sequence"></select></label>
+    </div>
+    <div id="characters"></div>
+    <p class="soft" id="legend"><span id="legendText"></span>
+      <span class="scale"><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><i data-level="5"></i></span>
+      new to solid. Weak characters come up more often.</p>
+  </section>
+
+  <section id="progress" aria-label="Progress">
+    <p id="noResults">No answers yet. Practise with the Echo trainer, or with Listening while you type what you hear. Your results then show up here.</p>
+    <div id="results">
+      <div class="row filters">
+        <label>Period <select id="period"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All</option></select></label>
+        <label>Answers <select id="source"><option value="">All</option><option value="keyed">Keyed (Echo trainer)</option><option value="typed">Typed (Listening)</option></select></label>
+      </div>
+      <div id="tiles"></div>
+      <div id="charts"></div>
+      <details><summary>Show these numbers as a table</summary>
+        <table><thead><tr><th id="timeUnit">Day</th><th>Right</th><th>Time to answer</th><th>Speed (wpm)</th><th>Answers</th></tr></thead><tbody id="timeRows"></tbody></table>
+      </details>
+      <div class="row"><h2>Your characters, weakest first</h2> <button id="practiseWeak"></button></div>
+      <table id="characterTable"><thead><tr><th>Character</th><th>Right</th><th>Answers</th><th>Time to answer</th><th>Often taken for</th></tr></thead><tbody id="characterRows"></tbody></table>
+      <p class="soft" id="few"></p>
+    </div>
+    <div class="row data"><p class="soft">Results are kept in this browser only. Export them now and then.</p>
+      <span><button id="export">Export</button> <button id="import">Import</button> <button id="erase">Delete all</button></span>
+      <input type="file" id="importFile" accept=".json,application/json" hidden></div>
+  </section>
+</main>
+
+<aside id="settings" aria-label="Settings">
+  <fieldset>
+    <legend>Speed</legend>
+    <label><span>Speed <output data-for="wpm"></output></span><input type="range" id="wpm" min="5" max="50"></label>
+    <label data-in="echo listen"><span>Gap between characters <output data-for="charGap"></output></span><input type="range" id="charGap" min="3" max="20"></label>
+    <label data-in="listen"><span>Gap between words <output data-for="wordGap"></output></span><input type="range" id="wordGap" min="7" max="60"></label>
+    <label class="check" data-in="echo"><input type="checkbox" id="adaptSpeed"> Faster when right, slower when wrong</label>
+  </fieldset>
+  <fieldset data-in="echo listen">
+    <legend>What to practise</legend>
+    <label><span>Content</span><select id="content"></select></label>
+    <label id="sizeRow"><span>Characters at a time</span><select id="size"><option value="1">1</option><option value="2">2</option><option value="3">3</option>
+      <option value="4">4</option><option value="5">5</option><option value="mixed">Longer as you improve</option></select></label>
+    <label id="wordLengthRow"><span>Length</span><select id="wordLength"><option value="any">Any</option><option value="3">Up to 3 letters</option><option value="4">Up to 4 letters</option>
+      <option value="5">Up to 5 letters</option><option value="6">Up to 6 letters</option><option value="4+">4 letters or more</option></select></label>
+    <label id="regionRow"><span>From</span><select id="region"><option value="0">Everywhere</option><option value="1">Europe</option><option value="2">North America</option><option value="3">South America</option>
+      <option value="4">Africa</option><option value="5">Asia</option><option value="6">Oceania</option><option value="7">Australia and New Zealand</option></select></label>
+    <label id="ownTextRow"><span>Your text</span><textarea id="ownText" rows="5" placeholder="Paste or type a text here"></textarea></label>
+    <label><span>Stop after</span><select id="max"><option value="0">No end</option><option value="10">10</option><option value="20">20</option><option value="30">30</option><option value="50">50</option><option value="100">100</option></select></label>
+  </fieldset>
+  <fieldset data-in="listen">
+    <legend>Listening</legend>
+    <label><span>After each one</span><select id="after"><option value="go">Go on by itself</option><option value="wait">Wait for Enter</option><option value="type">I type what I heard</option></select></label>
+    <label id="showRow"><span>Show the text</span><select id="show"><option value="sounding">While it sounds</option><option value="after">After it has sounded</option><option value="end">When I pause</option></select></label>
+    <label class="check"><input type="checkbox" id="twice"> Play each one twice</label>
+  </fieldset>
+  <fieldset data-in="echo">
+    <legend>Echo trainer</legend>
+    <label><span>Prompt</span><select id="prompting"><option value="sound">Sound only</option><option value="show">Shown only</option><option value="both">Sound and shown</option></select></label>
+    <label><span>After a miss, ask again</span><select id="repeats"><option value="0">Not at all</option><option value="1">Once</option><option value="2">Twice</option>
+      <option value="3">3 times</option><option value="99">Until right</option></select></label>
+    <label><span>Time to start answering</span><select id="thinkSeconds"><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option>
+      <option value="0">No limit</option></select></label>
+  </fieldset>
+  <fieldset>
+    <legend>Sound</legend>
+    <label><span>Volume <output data-for="volume"></output></span><input type="range" id="volume" min="0" max="10"></label>
+    <label><span>Pitch <output data-for="pitch"></output></span><input type="range" id="pitch" min="300" max="900" step="10"></label>
+    <label data-in="echo learn"><span>Your own keying</span><select id="ownPitch"><option value="0">Same pitch</option><option value="1">Slightly higher</option><option value="-1">Slightly lower</option></select></label>
+    <label class="check" data-in="echo learn"><input type="checkbox" id="signals"> Sound for right and wrong</label>
+  </fieldset>
+  <fieldset>
+    <legend>Paddle</legend>
+    <label><span>Keyer</span><select id="mode"><option value="A">Iambic A</option><option value="B">Iambic B</option><option value="ultimatic">Ultimatic</option>
+      <option value="single">Non-squeeze</option><option value="straight">Straight key</option></select></label>
+    <div class="keys"><span>Dits</span><button data-key="dit"></button><span>Dahs</span><button data-key="dah"></button></div>
+    <p class="soft" id="straightNote">Either key works. Key at about the speed set above.</p>
+    <details id="fine"><summary>Fine tuning</summary>
+      <label data-mode-only="B"><span>Dah: other paddle counts from <output data-for="dahPercent"></output></span><input type="range" id="dahPercent" min="0" max="100" step="5"></label>
+      <label data-mode-only="B"><span>Dit: other paddle counts from <output data-for="ditPercent"></output></span><input type="range" id="ditPercent" min="0" max="100" step="5"></label>
+      <label data-mode-only="A B single"><span>Same paddle ignored after an element <output data-for="latency"></output></span><input type="range" id="latency" min="0" max="100" step="12.5"></label>
+      <label><span>Automatic gap between characters</span><select id="charPause"><option value="0">Off</option><option value="2">At least 2 dits</option><option value="3">At least 3 dits</option><option value="4">At least 4 dits</option></select></label>
+    </details>
+  </fieldset>
+  <p class="soft"><kbd>Enter</kbd> start or pause · <kbd>Esc</kbd> pause<br><kbd>↑</kbd> <kbd>↓</kbd> speed</p>
+</aside>
+
+<footer class="soft">Based on the <a href="https://github.com/oe1wkl/Morserino-32">Morserino-32</a> firmware (GPL 3).
+  Words adapted from <a href="https://github.com/hermitdave/FrequencyWords">FrequencyWords</a> by Hermit Dave (CC BY-SA 4.0).
+  QSO lines include ones by Tommy, OZ1THC, and from RealQSOs by Bill, G0ELZ, and Gordon, G3DVW (SK), used with Bill's permission.
+  Your results stay in this browser. <a href="keyer-test.html">Sound delay test</a></footer>
+
+<script src="../Utilities/m32_trainer_engine.js"></script>
+<script src="keyer.js"></script>
+<script src="morse.js"></script>
+<script src="abbreviations.js"></script>
+<script src="content.js"></script>
+<script src="practice.js"></script>
+<script src="stats.js"></script>
+<script src="progress.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

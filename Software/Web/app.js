@@ -1,0 +1,438 @@
+// The page: settings, sound, keys, and what is shown. The practice itself is in practice.js.
+'use strict';
+const $ = (id) => document.getElementById(id);
+const { DIT, DAH } = M32Keyer;
+const E = M32Engine;
+
+///////////////////////////// settings
+
+const DEFAULTS = {
+  view: 'learn', sequence: 'm32', lesson: 2,
+  wpm: 15, charGap: 3, wordGap: 7, adaptSpeed: false,
+  set: 'lesson', own: [], echoContent: 'groups', listenContent: 'groups', size: '1', wordLength: 'any', region: 0, ownText: '', max: 0,
+  prompting: 'sound', repeats: 3, thinkSeconds: 5, after: 'go', show: 'after', twice: false,
+  volume: 6, pitch: 620, ownPitch: 1, signals: true, mode: 'A', ditPercent: 75, dahPercent: 45, latency: 50, charPause: 0,
+  dit: { code: 'BracketLeft', label: 'å  or  [' }, dah: { code: 'BracketRight', label: '¨  or  ]' },
+};
+const SETTINGS_KEY = 'm32.settings';
+let settings = { ...DEFAULTS };
+try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY))); } catch { /* damaged: the defaults */ }
+if (!M32Morse.KOCH[settings.sequence]) settings.sequence = DEFAULTS.sequence;
+
+function change(values) {
+  Object.assign(settings, values);
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  sendSettings();
+  render();
+}
+
+// The inputs whose id is the name of a setting
+const INPUTS = ['wpm', 'charGap', 'wordGap', 'adaptSpeed', 'set', 'sequence', 'size', 'wordLength', 'region', 'ownText', 'max', 'prompting', 'repeats',
+  'thinkSeconds', 'after', 'show', 'twice', 'volume', 'pitch', 'ownPitch', 'signals', 'mode', 'ditPercent', 'dahPercent', 'latency', 'charPause'];
+const UNITS = { wpm: ' wpm', charGap: ' dits', wordGap: ' dits', volume: '', pitch: ' Hz', ditPercent: '%', dahPercent: '%', latency: '%' };
+for (const [key, { name }] of Object.entries(M32Morse.KOCH)) $('sequence').add(new Option(name, key));
+for (const id of INPUTS) {
+  const input = $(id), isNumber = typeof DEFAULTS[id] === 'number';
+  input.addEventListener(input.type === 'range' || id === 'ownText' ? 'input' : 'change', () => {
+    change({ [id]: input.type === 'checkbox' ? input.checked : isNumber ? +input.value : input.value });
+    if (['set', 'sequence', 'size', 'wordLength', 'region', 'ownText'].includes(id)) newContent();
+  });
+}
+const contentKey = () => (settings.view === 'listen' ? 'listenContent' : 'echoContent');
+$('content').addEventListener('change', () => { change({ [contentKey()]: $('content').value }); newContent(); });
+
+///////////////////////////// what to practise
+
+let store = new E.MemoryStore(), log = [], mastery = new E.Mastery(), corpus = null, content = null;
+let tally = { right: 0, all: 0 };
+
+const allCharacters = () => M32Morse.kochChars(settings.sequence);
+const lessonCharacters = () => allCharacters().slice(0, settings.lesson);
+const usesOwnSet = () => settings.set === 'own' && settings.view !== 'learn';
+const practised = () => (usesOwnSet() ? allCharacters().filter((t) => settings.own.includes(t)) : lessonCharacters());
+
+function newContent() {
+  content = new M32Content.Content({ kind: settings[contentKey()], chars: practised(), ordered: !usesOwnSet(), size: settings.size,
+    wordLength: settings.wordLength, region: settings.region, ownText: settings.ownText, corpus, mastery });
+}
+
+const PROBLEMS = {
+  corpus: 'The word list could not be loaded. Practise characters, or reload the page.',
+  characters: 'Your own set is empty. Click the characters you want to practise.',
+  own: 'There is no text yet. Paste or type one under What to practise.',
+  none: 'Nothing of this kind can be made from the characters you practise. Choose more characters or other content.',
+};
+
+function pick() {
+  if (settings.view === 'learn') {
+    const token = lessonCharacters().at(-1);
+    return { text: token, tokens: [token] };
+  }
+  const item = content.next();
+  if (!item.problem) return item;
+  say(PROBLEMS[item.problem]);
+  return null;
+}
+
+function record({ item, answer, ok, first = true, latency, helped = false }) {
+  if (!first) return;                       // the answer to a repeated question says little
+  const s = E.score(item.tokens.join(''), answer), typed = settings.view === 'listen';
+  const attempt = {
+    schema: E.SCHEMA, id: E.newId(), t: Date.now(), kind: item.kind, source: typed ? 'typed' : 'keyed', prompt: typed ? 'sound' : settings.prompting,
+    sequence: settings.sequence, lesson: settings.lesson, wpm: settings.wpm, retry: item.retry, helped,
+    expected: s.expected, answer: s.answer, perfect: ok, perChar: s.chars, extra: s.extra,
+    latency: latency === null ? null : Math.round(latency * 1000),
+  };
+  log.push(attempt);
+  learnFrom(attempt);
+  store.add(attempt).catch(() => say('Your results cannot be saved in this browser.'));
+  tally.all++;
+  if (ok) tally.right++;
+  else content.missed(item);
+  if (settings.adaptSpeed && !typed) change({ wpm: Math.min(50, Math.max(5, settings.wpm + (ok ? 1 : -1))) });
+}
+
+// The engine moves a character's level only for typed answers. Here keying is the exercise, so it counts.
+function learnFrom(attempt) { mastery.apply({ ...attempt, source: 'typed' }); }
+
+///////////////////////////// sound
+
+let context, node, starting, playId = 0;
+
+function startSound() {
+  return starting ||= (async () => {
+    context = new AudioContext({ latencyHint: 0 });                 // the shortest delay the system offers
+    await context.audioWorklet.addModule('data:text/javascript,' + encodeURIComponent(M32Keyer.workletSource()));
+    node = new AudioWorkletNode(context, 'm32-keyer', { numberOfInputs: 0, outputChannelCount: [1] });
+    node.port.onmessage = ({ data }) => fromKeyer(data);
+    node.connect(context.destination);
+    sendSettings();
+    sendMode();
+    await context.resume();
+  })().catch((e) => { starting = null; say('No sound: ' + e.message); throw e; });
+}
+
+// A computer that slept, or a changed output, can leave the sound suspended
+async function wakeSound() {
+  await startSound();
+  if (context.state !== 'running') await context.resume();
+}
+
+function sendSettings() {
+  const own = ['echo', 'learn'].includes(settings.view) ? settings.ownPitch : 0;
+  node?.port.postMessage({ wpm: settings.wpm, volume: 0.6 * (settings.volume / 10) ** 2, pitch: settings.pitch * (18 / 17) ** own,
+    ditPercent: settings.ditPercent, dahPercent: settings.dahPercent, latency: settings.latency / 100, charPause: settings.charPause });
+}
+function sendMode() { node?.port.postMessage({ mode: settings.mode }); }      // apart, because it interrupts the keyer
+
+function play(notes, listen) {
+  node.port.postMessage({ type: 'play', id: ++playId, notes, listen });
+}
+
+const SIGNALS = { true: [[440, 0.1], [587, 0.197]], false: [[366, 0.1], [330, 0.197]] };    // the Pocket's OK and ERR
+
+function fromKeyer(e) {
+  if (e.type === 'element') practice?.element?.();
+  else if (e.type === 'char') {
+    const token = M32Morse.TOKENS[e.code] || '*';
+    if (settings.view === 'keyer') { free = (free + token).slice(-300); render(); }
+    else practice?.character?.(token);
+  } else if (e.type === 'word' && settings.view === 'keyer') { free += ' '; render(); }
+  else if (e.type === 'mark' && e.id === playId) practice?.mark?.(e.mark);
+  else if (e.type === 'played' && e.id === playId) practice?.played();
+}
+
+///////////////////////////// practice
+
+let practice = null, free = '';
+
+const io = {
+  pick, record,
+  score: (item, text) => E.score(item.tokens.join(''), text).perfect,
+  play: (tokens) => play([[0, 0.05], ...M32Morse.notes(tokens, { wpm: settings.wpm, hz: settings.pitch, wordGap: settings.wordGap,
+    charGap: settings.view === 'learn' ? 3 : settings.charGap })], settings.view !== 'listen'),
+  listen: () => node.port.postMessage({ type: 'stop', listen: true }),
+  stop: () => node?.port.postMessage({ type: 'stop', listen: true }),
+  signal: (ok) => play(settings.signals ? SIGNALS[ok] : [], false),
+  settings: () => ({ prompt: settings.prompting, repeats: settings.repeats, thinkSeconds: settings.thinkSeconds, dit: 1.2 / settings.wpm,
+    max: settings.max, after: settings.after, twice: settings.twice, show: settings.show, gapSeconds: Math.max(settings.wordGap, settings.charGap + 4) * 1.2 / settings.wpm }),
+  changed: () => render(),
+  now: () => performance.now() / 1000,
+  timers: { set: (fn, seconds) => setTimeout(fn, seconds * 1000), clear: (id) => clearTimeout(id) },
+};
+
+function show(view) {
+  practice?.pause();
+  settings.view = view;
+  practice = view === 'listen' ? new M32Practice.Listening(io)
+    : view === 'learn' || view === 'echo' ? new M32Practice.Practice(io, { learn: view === 'learn' }) : null;
+  tally = { right: 0, all: 0 };
+  say('');
+  newContent();
+  change({});
+}
+
+async function toggle() {
+  say('');
+  await wakeSound();
+  if (!practice) return;
+  if (practice.state === 'waiting') practice.next();
+  else if (practice.state === 'idle') { tally = { right: 0, all: 0 }; $('typed').value = ''; practice.start(); }
+  else practice.pause();
+}
+
+function setLesson(lesson) {
+  practice?.pause();
+  change({ lesson });
+  newContent();
+  $('go').focus();
+}
+
+///////////////////////////// keys
+
+let capturing = null;             // 'dit' or 'dah' while the next key becomes that paddle
+const held = new Set();
+
+function paddle(name, down) {
+  if (down) held.add(name); else held.delete(name);
+  node?.port.postMessage({ type: 'paddle', which: name === 'dit' ? DIT : DAH, down, id: 0 });
+}
+
+const RESERVED = ['Enter', 'Escape', 'ArrowUp', 'ArrowDown', 'Tab', 'CapsLock'];
+
+function capture(e) {
+  e.preventDefault();
+  const other = capturing === 'dit' ? 'dah' : 'dit';
+  if (e.code !== 'Escape') {
+    if (e.metaKey || RESERVED.includes(e.code)) return say('That key is taken. Choose another one.');
+    if (settings[other].code === e.code) return say('That key already sends ' + other + 's. Choose another one.');
+    const name = capturing;
+    capturing = null;
+    say('');
+    change({ [name]: { code: e.code, label: e.key.length === 1 && e.key !== ' ' ? e.key : e.key === 'Dead' && e.code === 'BracketRight' ? '¨' : e.code } });
+  }
+  capturing = null;
+  render();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (capturing) return capture(e);
+  const writing = /^(TEXTAREA)$/.test(e.target.tagName) || e.target.type === 'text';
+  const name = ['dit', 'dah'].find((n) => settings[n].code === e.code);
+  if (name && !e.metaKey && !writing) {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (context?.state !== 'running') wakeSound().then(() => { for (const n of held) paddle(n, true); });
+    paddle(name, true);
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Escape') { practice?.pause(); return; }
+  if (writing || /^(SELECT|INPUT|SUMMARY|svg)$/.test(e.target.tagName) || settings.view === 'progress') return;
+  if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+    e.preventDefault();
+    change({ wpm: Math.min(50, Math.max(5, settings.wpm + (e.code === 'ArrowUp' ? 1 : -1))) });
+  } else if (e.code === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A' && !e.repeat) toggle();
+  else if (e.key === 'r' && !e.repeat) practice?.again();
+});
+document.addEventListener('keyup', (e) => {
+  const name = ['dit', 'dah'].find((n) => settings[n].code === e.code);
+  if (name && held.has(name)) { e.preventDefault(); paddle(name, false); }
+});
+addEventListener('blur', () => { for (const name of [...held]) paddle(name, false); if (settings.view !== 'listen') practice?.pause(); });
+
+for (const b of document.querySelectorAll('[data-key]'))
+  b.onclick = () => { capturing = b.dataset.key; say(''); render(); };
+
+///////////////////////////// what is shown
+
+function say(text) { $('message').textContent = text; $('message').hidden = !text; }
+
+function codeOf(tokens) {
+  return tokens.map((token) => {
+    const span = document.createElement('span');
+    for (const c of M32Morse.CODES[token]) span.append(Object.assign(document.createElement('i'), { className: c === '-' ? 'dah' : 'dit' }));
+    return span;
+  });
+}
+
+const PHASES = { prompt: 'Listen', answer: 'Key it', playing: 'Listen', waiting: 'Press Enter for the next one', typing: 'What was it?' };
+
+function renderStage() {
+  const { view } = settings, p = practice, state = p?.state, running = p && state !== 'idle', listen = view === 'listen';
+  const typing = listen && settings.after === 'type';
+  let shown = null;
+  if (running && p.revealed) shown = p.item.tokens;
+  else if (running && listen && !typing && settings.show === 'sounding') shown = p.item.tokens.slice(0, p.sounded);
+  else if (!running && view === 'learn') shown = [lessonCharacters().at(-1)];
+
+  $('phase').textContent = !p ? 'What you key appears here.'
+    : state === 'idle' ? (p.finished ? 'Done.' : view === 'learn' ? `Hear and key the new character of lesson ${settings.lesson}.`
+      : listen ? (typing ? 'Type what you hear.' : 'Listen, and copy in your head or on paper.')
+      : settings.prompting === 'show' ? 'Key what you see.' : 'Repeat what you hear on the paddle.')
+    : state === 'verdict' ? (p.ok ? 'Right' : p.revealed && view !== 'learn' ? 'This is what it was' : 'Not quite. Again')
+    : PHASES[state] || '';
+  const text = shown ? shown.join('') : '';
+  $('prompt').textContent = !p ? free : shown ? text : running ? '?' : '';
+  $('prompt').className = !p ? 'free' : [shown ? '' : 'hidden', text.length > 14 ? 'longer' : text.length > 4 ? 'long' : ''].join(' ');
+  $('code').replaceChildren(...(shown && !listen && (view === 'learn' || state === 'verdict') ? codeOf(shown) : []));
+
+  const keyed = running ? (listen ? (state === 'verdict' ? p.answer : '') : p.answer.join('')) : '';
+  $('answer').className = state === 'verdict' ? (p.ok ? 'right' : 'wrong') : '';
+  $('answer').replaceChildren(...(keyed ? [listen ? 'You typed ' : 'You keyed ', Object.assign(document.createElement('b'), { textContent: keyed })]
+    : state === 'verdict' ? ['No answer'] : []));
+
+  $('typing').hidden = !typing;
+  if (typing && running && lastState !== state) {
+    if (state === 'playing' && p.times === 1) $('typed').value = '';
+    $('typed').focus();
+  }
+  lastState = state;
+  $('go').hidden = !p;
+  $('go').textContent = state === 'waiting' ? 'Next' : running ? 'Pause' : 'Start';
+  $('again').hidden = !running;
+  $('again').querySelector('kbd').textContent = typing ? 'Ctrl+Enter' : 'R';
+  $('again').disabled = !['answer', 'waiting', 'typing'].includes(state);
+  $('clear').hidden = !!p;
+  $('tally').textContent = tally.all ? `${tally.right} of ${tally.all} right${listen ? '' : ' at the first try'}` : '';
+  const texts = listen && (!running || (settings.show !== 'end' && !typing)) ? p.done.map((item) => item.tokens.join('')) : [];
+  $('transcript').textContent = texts.slice(-200).join(settings.listenContent === 'sentences' || settings.listenContent === 'qso' ? '  ·  ' : ' ');
+  $('transcript').scrollTop = 1e6;
+}
+let lastState = null;
+
+function renderKoch() {
+  const all = allCharacters(), current = practised(), own = usesOwnSet();
+  $('koch').hidden = !['learn', 'echo', 'listen'].includes(settings.view) || (settings.view !== 'learn' && ['calls', 'own'].includes(settings[contentKey()]));
+  $('setRow').hidden = settings.view === 'learn';
+  $('kochTitle').textContent = own ? `Your own set: ${current.length} character${current.length === 1 ? '' : 's'}` : `Lesson ${settings.lesson} of ${all.length}`;
+  $('legendText').textContent = own ? 'Click characters to add or remove them.' : 'Click a character to make it your lesson: you then practise it and everything before it.';
+  const focused = document.activeElement?.closest?.('#characters') ? document.activeElement.dataset.lesson : null;
+  $('characters').replaceChildren(...all.map((token, i) => {
+    const row = mastery.row(token), b = document.createElement('button'), active = current.includes(token);
+    b.textContent = token.replace(/[<>]/g, '');
+    b.dataset.lesson = i + 1;
+    if (active) b.dataset.level = row.box; else b.className = 'later';
+    if (own) b.setAttribute('aria-pressed', active);
+    else if (i === current.length - 1) b.setAttribute('aria-current', 'true');
+    b.title = (own ? '' : `Lesson ${i + 1}: `) + token + (row.attempts ? `. ${row.correct} of ${row.attempts} right` : '');
+    b.onclick = own ? () => { change({ own: active ? settings.own.filter((t) => t !== token) : [...settings.own, token] }); newContent(); say(''); } : () => setLesson(i + 1);
+    return b;
+  }));
+  if (focused) $('characters').querySelector(`[data-lesson="${focused}"]`)?.focus();
+  const ready = settings.view === 'echo' && !own && settings.lesson < all.length && mastery.readyToAdvance(current);
+  $('advance').hidden = !ready;
+  if (ready) $('advance').firstChild.textContent = `You know these characters well. Next comes ${all[settings.lesson]}.`;
+}
+
+function renderSettings() {
+  for (const el of document.querySelectorAll('[data-in]')) el.hidden = !el.dataset.in.split(' ').includes(settings.view);
+  for (const el of document.querySelectorAll('[data-mode-only]')) el.hidden = !el.dataset.modeOnly.split(' ').includes(settings.mode);
+  for (const id of INPUTS) {
+    if ($(id).type === 'checkbox') $(id).checked = settings[id];
+    else if ($(id).value !== String(settings[id])) $(id).value = settings[id];
+  }
+  const kind = settings[contentKey()];
+  if ($('content').dataset.view !== settings.view) {
+    $('content').dataset.view = settings.view;
+    $('content').replaceChildren(...Object.entries(M32Content.CONTENT).filter(([, c]) => c.single || settings.view === 'listen').map(([key, { name }]) => new Option(name, key)));
+  }
+  $('content').value = kind;
+  $('sizeRow').hidden = kind !== 'groups';
+  $('wordLengthRow').hidden = kind !== 'words' && kind !== 'abbreviations';
+  $('regionRow').hidden = kind !== 'calls';
+  $('ownTextRow').hidden = kind !== 'own';
+  $('showRow').hidden = settings.after === 'type';
+  $('straightNote').hidden = settings.mode !== 'straight';
+  $('fine').hidden = settings.mode === 'straight';
+  for (const out of document.querySelectorAll('[data-for]')) out.textContent = settings[out.dataset.for] + UNITS[out.dataset.for];
+  for (const b of document.querySelectorAll('[data-key]')) b.textContent = capturing === b.dataset.key ? 'Press a key' : settings[b.dataset.key].label;
+}
+
+function renderProgress() {
+  const all = allCharacters();
+  M32Progress.render(log, { known: all.filter((t) => mastery.box(t) >= 4).length, total: all.length });
+}
+
+function render() {
+  const progress = settings.view === 'progress';
+  document.body.dataset.view = settings.view;
+  for (const b of $('modes').children) b.toggleAttribute('aria-current', b.dataset.mode === settings.view);
+  $('stage').hidden = $('settings').hidden = progress;
+  $('progress').hidden = !progress;
+  renderSettings();
+  renderStage();
+  renderKoch();
+  if (progress) renderProgress();
+}
+
+///////////////////////////// results: export, import, delete
+
+function readLog(list) {
+  log = list;
+  mastery = new E.Mastery();
+  for (const a of log) learnFrom(a);
+  newContent();
+}
+
+$('period').onchange = $('source').onchange = renderProgress;
+addEventListener('resize', () => { if (settings.view === 'progress') renderProgress(); });
+$('practiseWeak').onclick = () => {
+  settings.own = JSON.parse($('practiseWeak').dataset.tokens);
+  settings.set = 'own';
+  settings.echoContent = 'groups';
+  show('echo');
+};
+$('export').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(E.exportFile(log, Date.now()))], { type: 'application/json' }));
+  link.download = `morserino-results-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+$('import').onclick = () => $('importFile').click();
+$('importFile').onchange = async () => {
+  const [file] = $('importFile').files;
+  $('importFile').value = '';
+  if (!file) return;
+  try {
+    const { attempts } = E.parseExport(await file.text());
+    const { added, skipped } = await store.importMany(attempts);
+    readLog(await store.all());
+    render();
+    say(`${added} answers added${skipped ? `, ${skipped} were here already` : ''}.`);
+  } catch (e) { say(e.message); }
+};
+$('erase').onclick = async () => {
+  if (!log.length || !confirm(`Delete all ${log.length} answers? This cannot be undone. Export them first if you may want them back.`)) return;
+  await store.clear();
+  readLog([]);
+  render();
+};
+
+$('modes').onclick = (e) => { if (e.target.dataset.mode) show(e.target.dataset.mode); };
+$('go').onclick = toggle;
+$('again').onclick = () => practice?.again();
+$('clear').onclick = () => { free = ''; render(); };
+$('advance').querySelector('button').onclick = () => { setLesson(settings.lesson + 1); show('learn'); };
+$('mode').addEventListener('change', sendMode);
+$('typed').addEventListener('input', () => practice?.typed?.());
+$('typed').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); practice?.again(); } });
+$('typing').onsubmit = (e) => {
+  e.preventDefault();
+  if (practice.state === 'typing') practice.submit($('typed').value);
+  else if (practice.state === 'idle') toggle();
+};
+
+(async () => {
+  if (!$('modes').querySelector(`[data-mode="${settings.view}"]`)) settings.view = DEFAULTS.view;
+  show(settings.view);
+  try {
+    store = await E.IdbStore.open('m32app');
+    readLog(await store.all());
+  } catch { say('Your results cannot be saved in this browser.'); }
+  try { corpus = await (await fetch('../Utilities/m32_trainer_corpus.json')).json(); } catch { /* pick() says so when it matters */ }
+  newContent();
+  render();
+  document.body.dataset.ready = 'true';
+})();

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morserino keyer test</title>
+<style>
+  :root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 18%, transparent); --soft: color-mix(in srgb, currentColor 65%, transparent); }
+  body { font: 17px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2.5rem auto; padding: 0 1.25rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+  p { margin: .25rem 0 1rem; }
+  .soft { color: var(--soft); }
+  button { font: inherit; padding: .5rem 1.25rem; }
+  #sent { font: 2rem/1.4 ui-monospace, monospace; min-height: 5.6rem; border: 1px solid var(--line); border-radius: .5rem;
+          padding: .75rem 1rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+  #settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem 2rem; }
+  label { display: block; }
+  input[type=range], select { width: 100%; font: inherit; box-sizing: border-box; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: .35rem .5rem; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; font-weight: normal; }
+  tr.total > * { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Keyer test</h1>
+<p class="soft">Does keying in the browser feel immediate? Paddles: å and ¨ (the keys [ and ] on a US keyboard).</p>
+
+<p><button id="start">Start sound</button> <span id="status" role="status"></span></p>
+
+<div id="sent" aria-label="What you keyed"></div>
+
+<h2>Settings</h2>
+<div id="settings">
+  <label>Mode <select id="mode"><option value="A">Iambic A</option><option value="B">Iambic B</option>
+    <option value="straight">Straight key (tone while held)</option></select></label>
+  <label>Speed: <output id="wpmOut"></output> wpm <input type="range" id="wpm" min="5" max="40" value="14"></label>
+  <label>Pitch: <output id="pitchOut"></output> Hz <input type="range" id="pitch" min="300" max="900" step="10" value="620"></label>
+  <label>Volume: <output id="volumeOut"></output> <input type="range" id="volume" min="0" max="10" value="6"></label>
+  <label>Added delay: <output id="extraDelayOut"></output> ms <input type="range" id="extraDelay" min="0" max="100" step="5" value="0"></label>
+</div>
+<p class="soft">Raise <i>Added delay</i> until keying starts to feel wrong. The higher you can go, the more margin there is.</p>
+
+<h2>From key press to sound, in milliseconds</h2>
+<table>
+  <thead><tr><th></th><th>Last</th><th>Typical</th><th>Worst</th></tr></thead>
+  <tbody id="delays"></tbody>
+</table>
+<p class="soft"><span id="count">No presses yet.</span> The browser estimates these times (Firefox's are too low to be true). They leave out the USB key itself,
+and possibly part of the delay in Bluetooth headphones. Presses in the middle of a character are not counted.
+<button id="clear">Clear</button></p>
+
+<script src="keyer.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const PADDLES = { BracketLeft: M32Keyer.DIT, BracketRight: M32Keyer.DAH };        // by position, whatever the layout
+const MORSE = Object.fromEntries(('a.- b-... c-.-. d-.. e. f..-. g--. h.... i.. j.--- k-.- l.-.. m-- n-. o--- p.--. q--.- r.-. s... t- ' +
+  'u..- v...- w.-- x-..- y-.-- z--.. å.--.- æ.-.- ø---. 1.---- 2..--- 3...-- 4....- 5..... 6-.... 7--... 8---.. 9----. 0----- ' +
+  '?..--.. /-..-. ,--..-- +.-.-. =-...- @.--.-.').split(' ').map((s) => [s.slice(1), s[0]]).concat([['.-.-.-', '.'], ['-....-', '-'],
+  ['...-.-', '<sk>'], ['-.--.', '<kn>'], ['.-...', '<as>'], ['-.-.-', '<ka>'], ['........', '<err>']]));
+
+let context, node, starting;
+const presses = new Map();           // id -> { pressed, handled }, until the sound is reported
+let samples = [], nextId = 0;
+
+function settings() {
+  const volume = $('volume').value / 10;
+  return { wpm: +$('wpm').value, pitch: +$('pitch').value, volume: 0.6 * volume * volume, extraDelay: $('extraDelay').value / 1000 };
+}
+
+function start() {
+  return starting ||= (async () => {
+    context = new AudioContext({ latencyHint: 0 });                 // the shortest delay the system offers
+    // a data: address, because Chrome loads neither a file nor a blob: here when the page itself is opened as a file
+    await context.audioWorklet.addModule('data:text/javascript,' + encodeURIComponent(M32Keyer.workletSource()));
+    node = new AudioWorkletNode(context, 'm32-keyer', { numberOfInputs: 0, outputChannelCount: [1] });
+    node.port.onmessage = ({ data }) => received(data);
+    node.port.postMessage({ ...settings(), mode: $('mode').value });
+    node.connect(context.destination);
+    context.onstatechange = showState;
+    await context.resume();
+    showState();
+  })().catch((e) => { starting = null; $('status').textContent = 'No sound: ' + e.message; });
+}
+
+function showState() {
+  const running = context.state === 'running';
+  $('start').hidden = running;
+  $('status').textContent = running ? 'Ready. Key something.' : 'The sound is paused.';
+}
+
+function received(e) {
+  if (e.type === 'char') show(MORSE[e.code] || '*');
+  else if (e.type === 'word') show(' ');
+  else if (e.type === 'sound') measured(e);
+}
+
+function show(text) { $('sent').textContent = ($('sent').textContent + text).slice(-120); }
+
+function measured({ id, time }) {
+  const press = presses.get(id);
+  presses.delete(id);
+  const output = context.getOutputTimestamp();                      // which moment of the sound is heard when
+  if (!press || !output.performanceTime) return;
+  const heard = output.performanceTime + (time - output.contextTime) * 1000;
+  samples.push([press.handled - press.pressed, heard - press.handled, heard - press.pressed]);
+  showDelays();
+}
+
+function showDelays() {
+  const names = ['Until the page gets the key', 'Until the sound comes out', 'Total'];
+  $('delays').replaceChildren(...names.map((name, i) => {
+    const values = samples.map((s) => s[i]), sorted = [...values].sort((a, b) => a - b);
+    const row = document.createElement('tr');
+    if (i === 2) row.className = 'total';
+    row.append(Object.assign(document.createElement('th'), { scope: 'row', textContent: name }));
+    for (const v of [values.at(-1), sorted[sorted.length >> 1], sorted.at(-1)])
+      row.append(Object.assign(document.createElement('td'), { textContent: v === undefined ? '–' : v.toFixed(1) }));
+    return row;
+  }));
+  $('count').textContent = samples.length ? `${samples.length} presses.` : 'No presses yet.';
+}
+
+function paddle(which, down, event) {
+  const id = nextId++;
+  if (down) {
+    presses.clear();                                                // only the latest press can still make a sound
+    presses.set(id, { pressed: event.timeStamp, handled: performance.now() });
+  }
+  node?.port.postMessage({ type: 'paddle', which, down, id });
+}
+
+for (const type of ['keydown', 'keyup'])
+  document.addEventListener(type, (e) => {
+    const which = PADDLES[e.code];
+    if (!which || e.metaKey) return;
+    e.preventDefault();
+    if (!e.repeat) paddle(which, type === 'keydown', e);
+  });
+addEventListener('blur', (e) => { for (const which of Object.values(PADDLES)) paddle(which, false, e); });   // no stuck tone
+
+$('start').onclick = async () => { await start(); context?.resume(); };
+$('clear').onclick = () => { samples = []; showDelays(); $('sent').textContent = ''; };
+$('mode').onchange = () => node?.port.postMessage({ mode: $('mode').value });
+for (const id of ['wpm', 'pitch', 'volume', 'extraDelay']) {
+  const update = () => { $(id + 'Out').textContent = $(id).value; node?.port.postMessage(settings()); };
+  $(id).oninput = update;
+  update();
+}
+$('extraDelay').addEventListener('change', () => { samples = []; showDelays(); });
+showDelays();
+</script>
+</body>
+</html>

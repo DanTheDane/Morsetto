@@ -1,0 +1,38 @@
+# Morserino in the browser
+
+The Morserino's trainers with a desktop layout, without a Morserino. Everything runs in the browser.
+
+```sh
+python3 Software/Web/serve.py
+```
+
+This opens <http://127.0.0.1:8472/> in Chrome; Ctrl+C stops it. Use Chrome or Brave: Firefox delays the sound of the
+paddles noticeably. Bluetooth headphones do so in any browser.
+
+Paddles: a USB adapter that acts as a keyboard. The default keys are `[` and `]` (å and ¨ on a Danish keyboard); choose
+others under *Paddle*. Settings and results are kept in the browser, for this address only;
+*Progress* exports and imports the results.
+
+## Files
+
+| | |
+|---|---|
+| `keyer.js` | keyer, sidetone and player; runs in the browser's audio thread, one step per sample |
+| `morse.js` | the code, the Koch sequences, text to notes |
+| `practice.js` | the practice runs: Echo trainer and Learn a character, and Listening |
+| `content.js`, `abbreviations.js` | what comes next: characters, words, call signs, sentences, your own text |
+| `stats.js`, `progress.js` | the numbers and the charts of the Progress page |
+| `app.js`, `index.html`, `style.css` | the page |
+| `keyer-test.html` | measures the delay from key press to sound |
+
+Word list, scoring, choice of weak characters and storage come from the M32 Trainer in `../Utilities/`.
+
+The keyer follows `doPaddleIambic()` in `m32_v6.ino`, the Echo Trainer `echoTrainerEval()`.
+Differences: weak characters always come up more often; an answer as long as the prompt counts after 2.5 dits instead of 8;
+three prompts in a row without an answer pause the run.
+
+## Tests
+
+```sh
+node --test Software/tests/web/
+```
