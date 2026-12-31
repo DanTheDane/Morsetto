@@ -59,3 +59,6 @@ Software/iOS/M32Config/Resources/Web/m32_trainer_corpus.json
 # the real file stays out of a public repo, and keeping it out of the generated
 # .xcodeproj is what stops `xcodegen generate` from wiping the setting.
 Software/iOS/M32Config/Local.xcconfig
+
+# Mac app (Software/macOS): CMake's output, including the downloaded libraries
+Software/macOS/build/

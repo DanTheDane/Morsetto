@@ -1486,6 +1486,9 @@ void MorseOutput::displayBatteryStatus(int v) {    /// v in millivolts!
 } */
 
 void MorseOutput::displayBatteryStatus(int v) {
+#ifdef CONFIG_DESKTOP
+  return;                                   // runs on a computer: there is no battery of ours to show
+#endif
   int a, b, c; String s; double d;
   s.reserve(20);
   d = v / 50;

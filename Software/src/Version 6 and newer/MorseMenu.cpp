@@ -200,6 +200,22 @@ enum navi {naviLevel, naviLeft, naviRight, naviUp, naviDown };
 
 bool EspNowIsActive = false;
 
+#ifdef CONFIG_DESKTOP
+// Entries that need hardware a computer build does not have (radio, WiFi set-up, audio input, a key line).
+// They keep their place in menuNo and menuNav[] and are stepped over while navigating, so both tables stay
+// the same as on the device.
+static bool hiddenOnDesktop(uint8_t ptr) {
+  switch (ptr) {
+#ifndef LORA_DISABLED
+    case _trxLora:
+#endif
+    case _trxWifi: case _trxIcw: case _decode: case _wifi:
+      return true;
+  }
+  return false;
+}
+#endif
+
 // The Transceiver ring after iCW/Ext Trx is a chain of entries appended at the enum's end (menuPtr
 // is persisted raw): iCW/Ext Trx -> WinKeyer -> Remote WinKeyer -> Remote Keyer -> Remote Rig ->
 // QSO Bot (or round to the first Transceiver entry). WinKeyer keys a local transmitter like iCW/Ext
@@ -771,6 +787,10 @@ void MorseMenu::menu_() {
                         return;
                   } else {
                       MorsePreferences::newMenuPtr = menuNav[MorsePreferences::newMenuPtr][naviDown];
+#ifdef CONFIG_DESKTOP
+                      while (hiddenOnDesktop(MorsePreferences::newMenuPtr))
+                          MorsePreferences::newMenuPtr = menuNav[MorsePreferences::newMenuPtr][naviRight];
+#endif
                   }
                   break;
           case -1:  // we need to go one level up, if possible
@@ -784,6 +804,10 @@ void MorseMenu::menu_() {
 #endif
           MorseOutput::pwmClick(MorsePreferences::sidetoneVolume);         /// click
           MorsePreferences::newMenuPtr =  menuNav [MorsePreferences::newMenuPtr][(t == -1) ? naviLeft : naviRight];
+#ifdef CONFIG_DESKTOP
+          while (hiddenOnDesktop(MorsePreferences::newMenuPtr))
+              MorsePreferences::newMenuPtr = menuNav[MorsePreferences::newMenuPtr][(t == -1) ? naviLeft : naviRight];
+#endif
           MorseMenu::menuDisplay(MorsePreferences::newMenuPtr);
           m32state = menu_loop;       
         }

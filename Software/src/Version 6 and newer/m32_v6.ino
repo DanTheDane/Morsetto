@@ -1105,7 +1105,7 @@ String  shortDate(char const *date) {
     int day, year, month = 0;
     char buff[7]; // buffer for YYMMDD + \0
     if (sscanf(date, "%3s %d %d", buff, &day, &year) != 3) return "000000";
-    char *p = strstr(month_names, buff);
+    const char *p = strstr(month_names, buff);
     if (p) month = (p - month_names) / 3 + 1;
     snprintf(buff, sizeof(buff), "%02d%02d%02d", year % 100, month, day);
     return String (buff);
@@ -2785,7 +2785,7 @@ done:
 
 //Returns the index of the first occurence of char c in char* string. If not found -1 is returned. sort of equiv to String.indexOf()
 int indexOfConstStr(const char* string, char c) {
-    char *e = strchr(string, c);
+    const char *e = strchr(string, c);
     if (e == NULL) {
         return -1;
     }
@@ -4028,6 +4028,10 @@ double ReadVoltage(byte pin){
 void checkShutDown(boolean enforce) {       /// if enforce == true, we shut donw even if there was no time-out
   unsigned long timeOut;
 
+#ifdef CONFIG_DESKTOP
+  if (!enforce)                           /// no battery to save: "Power OFF" would quit the app under the user.
+    return;                               /// Only "Go To Sleep" (enforce) ends it; the Time Out preference does nothing
+#endif
   if (protocolActive() && !enforce) {     /// no time-out while a protocol session (USB or BLE) holds the device, unless forced;
     MorseOutput::resetTOT();              /// keep the clock fresh, so that the full time-out starts only when the session ends
     return;
@@ -5772,6 +5776,7 @@ void m32Put(String type, String token, String value) {                    /// PU
       }
       else MorseJSON::jsonError("INVALID NAME " + token);
     }
+#ifdef CONFIG_M32KIP
     ////////////////// M32KIP (Remote Keying) //////////
     // Write-only, like the WiFi password: the pre-shared key is never returned by any GET, so it cannot be
     // read back off a device or captured in a backup. serialDecode() lowercases the type and the token but
@@ -5801,6 +5806,7 @@ void m32Put(String type, String token, String value) {                    /// PU
       }
       else MorseJSON::jsonError("INVALID NAME " + token);
     }
+#endif
     ////////////////// PLAYER (v1.3) /////////////////
     else if (type == "player") {
       if (token == "call") {
