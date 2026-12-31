@@ -2,11 +2,13 @@
 //
 // Keys are read by position, not by the letter printed on them, so the keyboard layout (and a dead key such
 // as the Danish ¨) does not matter. A paddle adapter that types [ and ] - å and ¨ on a Danish layout - works.
+// keys.txt in the data folder chooses other keys for the paddles.
 #include <SDL.h>
 #include <Arduino.h>
 #include <ESP32Encoder.h>
 
 #include <chrono>
+#include <fstream>
 #include <thread>
 #include <vector>
 
@@ -26,16 +28,12 @@ struct Contact {
 };
 static Contact leftPaddle, rightPaddle, mainButton, fnButton;
 
-static const struct { SDL_Scancode key; Contact *contact; uint32_t minUs; bool hold; } KEYS[] = {
-  {SDL_SCANCODE_LEFTBRACKET,  &leftPaddle,  PADDLE_US,  true},
-  {SDL_SCANCODE_RIGHTBRACKET, &rightPaddle, PADDLE_US,  true},
-  {SDL_SCANCODE_LCTRL,        &leftPaddle,  PADDLE_US,  true},
-  {SDL_SCANCODE_RCTRL,        &rightPaddle, PADDLE_US,  true},
-  {SDL_SCANCODE_RETURN,       &mainButton,  BUTTON_US,      true},
-  {SDL_SCANCODE_ESCAPE,       &mainButton,  LONG_PRESS_US, false},
-  {SDL_SCANCODE_BACKSPACE,    &fnButton,    BUTTON_US,      true},
+struct Key { SDL_Scancode code; Contact *contact; uint32_t minUs; bool hold; bool isDown; };
+static std::vector<Key> keys = {                     // main thread only; readKeysFile() adds the paddles
+  {SDL_SCANCODE_RETURN,    &mainButton, BUTTON_US,     true,  false},
+  {SDL_SCANCODE_ESCAPE,    &mainButton, LONG_PRESS_US, false, false},
+  {SDL_SCANCODE_BACKSPACE, &fnButton,   BUTTON_US,     true,  false},
 };
-static bool isDown[sizeof KEYS / sizeof KEYS[0]];    // main thread only
 
 static void turnEncoder(int steps) { rotaryEncoder.count += 2 * steps; }     // two counts are one click
 
@@ -48,14 +46,14 @@ static void keyEvent(const SDL_KeyboardEvent &e) {
     case SDL_SCANCODE_DOWN: case SDL_SCANCODE_LEFT:  if (down) turnEncoder(-1); return;
     default: break;
   }
-  for (size_t i = 0; i < sizeof KEYS / sizeof KEYS[0]; i++) {
-    if (KEYS[i].key != e.keysym.scancode || isDown[i] == down)     // the second test drops key repeat
+  for (Key &key : keys) {
+    if (key.code != e.keysym.scancode || key.isDown == down)       // the second test drops key repeat
       continue;
-    isDown[i] = down;
+    key.isDown = down;
     if (down)
-      KEYS[i].contact->closedUntil = hostClockUs() + KEYS[i].minUs;
-    if (KEYS[i].hold)
-      KEYS[i].contact->held += down ? 1 : -1;
+      key.contact->closedUntil = hostClockUs() + key.minUs;
+    if (key.hold)
+      key.contact->held += down ? 1 : -1;
   }
 }
 
@@ -74,7 +72,111 @@ static int SDLCALL eventFilter(void *, SDL_Event *e) {
   return 1;
 }
 
-void inputBegin() { SDL_SetEventFilter(eventFilter, nullptr); }
+///////////////////////////// keys.txt
+
+static const char KEYS_FILE[] =
+  "# The keys that work as paddles. Quit and reopen Morserino-32 after a change.\n"
+  "#\n"
+  "# Write the character on the key (z, 1, å, ¨) or its name: Space, Tab, Left Shift, Right Shift, Left Ctrl,\n"
+  "# Right Ctrl, Left Alt, Right Alt, F1, Keypad 1, Comma. Separate several keys with commas.\n"
+  "# Not possible: arrow keys, Return, Esc, Backspace, Cmd and Caps Lock.\n"
+  "# [ and ] are the keys å and ¨ on a Danish keyboard.\n"
+  "# Delete this file to get the original keys back.\n"
+  "\n"
+  "dits = [, Left Ctrl\n"
+  "dahs = ], Right Ctrl\n";
+
+static std::string trimmed(const std::string &s) {
+  const size_t first = s.find_first_not_of(" \t\r");
+  return first == std::string::npos ? "" : s.substr(first, s.find_last_not_of(" \t\r") - first + 1);
+}
+
+static SDL_Scancode keyNamed(const std::string &name) {
+  if (SDL_strcasecmp(name.c_str(), "Comma") == 0)
+    return SDL_SCANCODE_COMMA;
+  // A single character: the key that types it on the current keyboard layout
+  const unsigned char c0 = name[0], c1 = name.size() == 2 ? name[1] : 0;
+  SDL_Keycode character = 0;
+  if (name.size() == 1)
+    character = tolower(c0);
+  else if (name.size() == 2 && (c0 & 0xE0) == 0xC0) {              // two bytes of UTF-8: å, ¨, ø ...
+    character = (c0 & 0x1F) << 6 | (c1 & 0x3F);
+    if (character >= 0xC0 && character <= 0xDE && character != 0xD7)
+      character += 0x20;                                           // Å -> å
+  }
+  if (character)
+    for (int code = SDL_SCANCODE_A; code < SDL_SCANCODE_KP_DIVIDE; code++)
+      if (SDL_GetKeyFromScancode((SDL_Scancode)code) == character)
+        return (SDL_Scancode)code;
+  if (character == 0xE5) return SDL_SCANCODE_LEFTBRACKET;          // å and ¨ also when another layout is active
+  if (character == 0xA8) return SDL_SCANCODE_RIGHTBRACKET;
+  return SDL_GetScancodeFromName(name.c_str());                    // names, and characters by US position
+}
+
+static bool usable(SDL_Scancode code) {
+  switch (code) {
+    case SDL_SCANCODE_UNKNOWN: case SDL_SCANCODE_CAPSLOCK: case SDL_SCANCODE_LGUI: case SDL_SCANCODE_RGUI:
+    case SDL_SCANCODE_UP: case SDL_SCANCODE_DOWN: case SDL_SCANCODE_LEFT: case SDL_SCANCODE_RIGHT:
+      return false;
+    default:
+      return std::none_of(keys.begin(), keys.end(), [code](const Key &key) { return key.code == code; });
+  }
+}
+
+static void readKeysFile() {
+  const std::string path = dataPath("keys.txt");
+  std::ifstream file(path);
+  if (!file)
+    std::ofstream(path) << KEYS_FILE;
+
+  std::string problems, line;
+  while (std::getline(file, line)) {
+    line = trimmed(line);
+    if (line.empty() || line[0] == '#')
+      continue;
+    const size_t equals = line.find('=');
+    const std::string what = trimmed(line.substr(0, equals));
+    Contact *paddle = what == "dits" ? &leftPaddle : what == "dahs" ? &rightPaddle : nullptr;
+    if (!paddle || equals == std::string::npos) {
+      problems += "Not understood: " + line + "\n";
+      continue;
+    }
+    for (size_t at = equals + 1, end; at <= line.size(); at = end + 1) {
+      end = std::min(line.find(',', at), line.size());
+      const std::string name = trimmed(line.substr(at, end - at));
+      if (name.empty())
+        continue;
+      const SDL_Scancode code = keyNamed(name);
+      if (usable(code))
+        keys.push_back({code, paddle, PADDLE_US, true, false});
+      else
+        problems += "Unknown key, or already in use: " + name + "\n";
+    }
+  }
+
+  // A paddle without a key gets its original ones, as far as they are free
+  const struct { Contact *paddle; SDL_Scancode codes[2]; } ORIGINAL[] = {
+    {&leftPaddle,  {SDL_SCANCODE_LEFTBRACKET,  SDL_SCANCODE_LCTRL}},
+    {&rightPaddle, {SDL_SCANCODE_RIGHTBRACKET, SDL_SCANCODE_RCTRL}},
+  };
+  for (const auto &original : ORIGINAL)
+    if (std::none_of(keys.begin(), keys.end(), [&](const Key &key) { return key.contact == original.paddle; }))
+      for (SDL_Scancode code : original.codes)
+        if (usable(code))
+          keys.push_back({code, original.paddle, PADDLE_US, true, false});
+
+  if (!problems.empty()) {
+    problems += "\nThe file is " + path;
+    fprintf(stderr, "keys.txt: %s\n", problems.c_str());
+    if (!getenv("M32_SCRIPT"))                       // nobody could close it in a test
+      SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Problem in keys.txt", problems.c_str(), nullptr);
+  }
+}
+
+void inputBegin() {
+  readKeysFile();
+  SDL_SetEventFilter(eventFilter, nullptr);
+}
 
 int digitalRead(int pin) {
   // The firmware asks for its keys in tight loops. A short nap here keeps the Mac cool and costs no accuracy.

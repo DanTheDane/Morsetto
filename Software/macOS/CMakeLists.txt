@@ -15,9 +15,10 @@ pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 # ---- Libraries: the versions Software/src/platformio.ini uses. Downloaded once, on the first run.
+# Except ArduinoJson: 6.21.6 fixes a buffer overrun when parsing long numbers (platformio.ini has 6.20.1).
 include(FetchContent)
 set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
-FetchContent_Declare(arduinojson    GIT_REPOSITORY https://github.com/bblanchon/ArduinoJson.git GIT_TAG v6.20.1 GIT_SHALLOW ON SOURCE_SUBDIR none)
+FetchContent_Declare(arduinojson    GIT_REPOSITORY https://github.com/bblanchon/ArduinoJson.git GIT_TAG v6.21.6 GIT_SHALLOW ON SOURCE_SUBDIR none)
 FetchContent_Declare(lovyangfx      GIT_REPOSITORY https://github.com/lovyan03/LovyanGFX.git    GIT_TAG 1.2.36  GIT_SHALLOW ON SOURCE_SUBDIR none)
 FetchContent_Declare(displaywrapper GIT_REPOSITORY https://github.com/haklein/DisplayWrapper.git GIT_TAG v1.0.4 GIT_SHALLOW ON SOURCE_SUBDIR none)
 FetchContent_MakeAvailable(arduinojson lovyangfx displaywrapper)

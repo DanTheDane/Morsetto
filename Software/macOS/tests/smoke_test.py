@@ -52,6 +52,27 @@ def test_short_tap(folder):
     assert morse(tones) == ".-.", tones
 
 
+def test_keys_file(folder):
+    """keys.txt chooses the paddle keys: here [ and ] swapped, one of them by its Danish name, and one mistake."""
+    tones = run(folder, [(0, "b"), (1500, "l:20"), (2500, "r:20"), (3500, "q")],
+                {"keys.txt": "# swapped\ndits = ¨, Space\ndahs = Nonsense, [\n"})
+    assert morse(tones) == "-.", tones
+    with open(os.path.join(folder, "log.txt")) as f:
+        assert "in use: Nonsense" in f.read()
+
+
+def test_keys_file_fallback(folder):
+    """A keys.txt without a usable key leaves the original ones; a missing one is written, and reads back the same."""
+    press = [(0, "b"), (1500, "l:20"), (2500, "r:20"), (3500, "q")]
+    assert morse(run(folder, press, {"keys.txt": "dits = Return\n"})) == ".-"
+    os.remove(os.path.join(folder, "keys.txt"))
+    for _ in range(2):
+        assert morse(run(folder, press)) == ".-"
+        with open(os.path.join(folder, "log.txt")) as f:
+            assert "keys.txt" not in f.read()
+    assert os.path.exists(os.path.join(folder, "keys.txt"))
+
+
 def test_generator(folder):
     """CW Generator, Random: runs by itself with exact element lengths."""
     tones = run(folder, [(0, "u"), (400, "b"), (900, "b"), (4000, "b"), (14000, "s"), (14100, "q")])

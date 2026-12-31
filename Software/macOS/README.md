@@ -29,7 +29,8 @@ it runs on this Mac only; to use it elsewhere, build it there.
 | Backspace | FN button |
 
 Keys are recognised by position, whatever the keyboard layout. USB paddle adapters that act as a keyboard and type
-`[` and `]`, or Ctrl, work as they are.
+`[` and `]`, or Ctrl, work as they are. To use other keys as paddles, edit `keys.txt` (see *Your data*) and restart
+the app; the file explains itself.
 
 - **Settings:** double click Return. **Speed or volume:** arrow keys; Backspace switches between the two.
 - **Dits and dahs swapped?** Change the setting *Paddle Polar.*
@@ -49,6 +50,7 @@ Keys are recognised by position, whatever the keyboard layout. USB paddle adapte
 `~/Library/Application Support/Morserino-32/`
 
 - `settings.dat`: settings, snapshots and high scores. Delete it to start from scratch.
+- `keys.txt`: the keys for dits and dahs. Delete it to get the original ones back.
 - `player.txt`: the text for *File Player*. Replace it with your own.
 - `stats.jsonl`: the practice log, if you have switched it on.
 
