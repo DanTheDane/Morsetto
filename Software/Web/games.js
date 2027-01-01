@@ -109,6 +109,57 @@ const GAMES = {
     },
   },
 
+  morsel: {
+    name: 'Morsel',
+    intro: 'A word is played fast, with one of its letters shown. Key the whole word. Each miss plays it slower. Ten words; the least time wins.',
+    lives: false, lower: true, most: M32Morsel.MOST,
+    score: (s) => M32Morsel.clock(s.score / 1000),
+    entry: (game) => ({ difficulty: game.difficulty, length: settings.morselLength, lesson: usesOwnSet() ? null : settings.lesson, solved: game.solved, words: game.done.length }),
+    stats: (s) => [M32Morsel.DIFFICULTIES[s.difficulty || 'normal'].name, M32Morsel.LENGTHS[s.length].name.replace(/^\d$/, (n) => `${n} letters`), s.lesson ? `Lesson ${s.lesson}` : 'Own set', `${s.solved} of ${s.words} solved`],
+    make: (io) => new M32Morsel.Morsel({ ...io, play: (word, wpm) => play([[0, 0.05], ...M32Morse.notes([...word], { wpm, hz: settings.pitch * 17 / 18 })], true, true) }),
+    start() {
+      const chars = practised(), words = M32Morsel.pool(chars, settings.morselLength), length = M32Morsel.LENGTHS[settings.morselLength].name;
+      if (words.length < M32Morsel.MIN_POOL) {
+        const lesson = M32Morsel.lessonFor(allCharacters(), settings.morselLength);
+        return `Only ${words.length} word${words.length === 1 ? '' : 's'} of length ${length} can be made from your characters; at least ${M32Morsel.MIN_POOL} are needed. `
+          + (usesOwnSet() ? 'Add characters to your set, or choose another word length.'
+            : lesson ? `Choose lesson ${lesson} or later, or another word length.` : 'Choose another word length.');
+      }
+      practice.start(words, settings.morselDifficulty);
+    },
+    skip: (game) => (game.state === 'playing' ? 'Skip this word (S)' : null),
+    phase: (game) => (game.state === 'result' ? (game.outcome === 'wrong' ? 'Green letters are right; red ones are not.' : '') : game.sounding ? 'Listen. Keying cuts it off.'
+      : game.guess.length ? 'Key the whole word, the shown letter too. A pause sends it.' : 'Key the word. R plays it again, S skips it.'),
+    hud(game) {
+      return [['Word', `${Math.min(game.index + 1, game.words.length)} of ${game.words.length}`], ['Try', game.round], ['Played at', `${game.wpm} wpm`],
+        ['Time', element('span', 'clock', this.time(game))]];
+    },
+    time: (game) => M32Morsel.clock(game.total + (game.state === 'idle' || game.state === 'result' && !game.counts ? 0 : game.time)),
+    render(game) {
+      const playing = game.state === 'playing' || game.state === 'result';
+      if (!playing || !game.target) { $('morsel').replaceChildren(); return; }
+      const { target, guess, reveal, cells } = game;
+      $('morsel').replaceChildren(
+        element('div', 'boxes', ...[...target].map((c, i) => {
+          const state = cells ? cells[i] : '', letter = cells && cells[i] !== 'right' && cells[i] !== 'wrong' ? c : guess[i] ?? (i === reveal ? c : '');
+          const box = element('span', [state, i === reveal ? 'reveal' : '', !cells && guess[i] === undefined && i === reveal ? 'hint' : ''].join(' '), letter.toUpperCase() || ' ');
+          box.append(element('small', '', i === reveal ? String(i + 1) : ''));
+          return box;
+        })),
+        element('p', game.state === 'result' ? game.outcome : 'soft', game.state === 'result' ? game.status : guess.length === target.length ? 'Pause to send' : ' '));
+    },
+    draw(game) { const el = $('hud').querySelector('.clock'); if (el) el.textContent = this.time(game); },
+    board: () => [],
+    over(game) {
+      if (!game.complete) return [element('p', '', 'Stopped before the end, so there is no score.')];
+      return [
+        element('p', '', `${M32Morsel.clock(game.total)}: ${game.solved} of ${game.done.length} solved, ${game.guesses} guesses (+${M32Morsel.GUESS_PENALTY} s each).`),
+        element('ul', 'words', ...game.done.map((w) => element('li', w.skipped ? 'wrong' : '', element('b', '', w.word.toUpperCase()), element('span', '', ...codeOf([...w.word])),
+          element('small', '', w.skipped ? 'skipped' : `${w.tries} ${w.tries === 1 ? 'try' : 'tries'}, ${w.time.toFixed(1)} s`)))),
+      ];
+    },
+  },
+
   cave: {
     name: 'Radio Cave',
     intro: 'An abandoned radio station in a mountain. Explore it, repair it, and answer a call that has gone unheard for 50 years. You key every command.',
@@ -163,7 +214,8 @@ function newGame() {
   return gameNow().make({
     wpm: () => settings.wpm, sound: gameSound, stop: io.stop, changed: () => { render(); animate(); },
     over: (game) => {
-      ({ scores, rank } = M32Invaders.addScore(scores, { score: game.score, wpm: settings.wpm, t: Date.now(), ...gameNow().entry(game) }));
+      const { most = 5, lower = false } = gameNow();
+      ({ scores, rank } = M32Invaders.addScore(scores, { score: game.score, wpm: settings.wpm, t: Date.now(), ...gameNow().entry(game) }, most, lower));
       localStorage.setItem(scoresKey(), JSON.stringify(scores));
     },
   });
@@ -194,7 +246,7 @@ function toggleGame() {
 
 function scoreTable() {
   return element('table', '', element('tbody', '', ...scores.map((s, i) => element('tr', i === rank ? 'new' : '',
-    ...[`${i + 1}.`, s.score, ...gameNow().stats(s), `${s.wpm} wpm`].map((text) => element('td', '', String(text)))))));
+    ...[`${i + 1}.`, gameNow().score ? gameNow().score(s) : s.score, ...gameNow().stats(s), `${s.wpm} wpm`].map((text) => element('td', '', String(text)))))));
 }
 
 function board(game) {
@@ -211,14 +263,14 @@ function renderGame() {
   $('games').hidden = running;
   for (const b of $('games').children) b.toggleAttribute('aria-current', b.dataset.game === settings.game);
   $('phase').textContent = running ? gameNow().phase(game) : gameNow().intro;
-  const { story } = gameNow();
+  const { story, lives = true } = gameNow();
   $('hud').hidden = !!story;
   $('hud').style.visibility = running || game.finished ? '' : 'hidden';
   if (!story && (running || game.finished)) {
-    const lives = element('dd', 'lives', ...Array.from({ length: game.lives }, () => element('i', '')));
-    lives.role = 'img';
-    lives.setAttribute('aria-label', String(game.lives));
-    $('hud').replaceChildren(element('div', '', element('dt', '', 'Lives'), lives),
+    const livesEl = element('dd', 'lives', ...Array.from({ length: game.lives || 0 }, () => element('i', '')));
+    livesEl.role = 'img';
+    livesEl.setAttribute('aria-label', String(game.lives));
+    $('hud').replaceChildren(...(game.lives === undefined || !lives ? [] : [element('div', '', element('dt', '', 'Lives'), livesEl)]),
       ...gameNow().hud(game).map(([label, ...nodes]) => element('div', '', element('dt', '', label), element('dd', '', ...nodes.map((n) => (n instanceof Node ? n : String(n)))))));
   }
   $('field').dataset.game = settings.game;
@@ -226,7 +278,7 @@ function renderGame() {
   $('board').replaceChildren(...board(game));
   $('go').hidden = false;
   $('go').textContent = story ? gameNow().go(game) : state === 'paused' ? 'Continue' : running ? 'Pause' : game.finished ? 'Play again' : 'Start';
-  const end = story ? gameNow().restart(game) : state === 'paused' ? 'End this game' : null;
+  const end = story ? gameNow().restart(game) : state === 'paused' ? 'End this game' : running && gameNow().skip ? gameNow().skip(game) : null;
   $('endGame').hidden = !end;
   $('endGame').textContent = end;
   $('tally').textContent = '';
@@ -234,6 +286,7 @@ function renderGame() {
 }
 
 async function endGame() {
-  if (!gameNow().story) practice.end();
+  if (gameNow().skip && ['playing', 'result'].includes(practice.state)) practice.skip();
+  else if (!gameNow().story) practice.end();
   else if (confirm('Start the story over from the beginning?')) { await wakeSound(); practice.restart(); }
 }

@@ -13,7 +13,7 @@ const DEFAULTS = {
   set: 'lesson', own: [], echoContent: 'groups', listenContent: 'groups', size: '1', wordLength: 'any', region: 0, ownText: '', max: 0,
   prompting: 'sound', repeats: 3, thinkSeconds: 5, after: 'go', show: 'after', twice: false,
   qsoKind: 'sota', qsoLevel: 'beginner', qsoShow: 'sounding', qsoCrib: true, myCall: '', myName: '', myQth: '', myRig: '', myAnt: '',
-  game: 'invaders', startLevel: 1, pileupDifficulty: 'easy', caveCodes: true,
+  game: 'invaders', startLevel: 1, pileupDifficulty: 'easy', morselDifficulty: 'easy', morselLength: 1, caveCodes: true,
   volume: 6, pitch: 600, ownPitch: 1, signals: true, mode: 'A', ditPercent: 75, dahPercent: 45, latency: 50, charPause: 0,
   dit: { code: 'BracketLeft', label: 'å  or  [' }, dah: { code: 'BracketRight', label: '¨  or  ]' },
 };
@@ -37,11 +37,13 @@ function change(values) {
 // The inputs whose id is the name of a setting
 const INPUTS = ['wpm', 'charGap', 'wordGap', 'adaptSpeed', 'set', 'sequence', 'size', 'wordLength', 'region', 'ownText', 'max', 'prompting', 'repeats',
   'thinkSeconds', 'after', 'show', 'twice', 'volume', 'pitch', 'ownPitch', 'signals', 'mode', 'ditPercent', 'dahPercent', 'latency', 'charPause',
-  'qsoKind', 'qsoLevel', 'qsoShow', 'qsoCrib', 'myCall', 'myName', 'myQth', 'myRig', 'myAnt', 'startLevel', 'pileupDifficulty', 'caveCodes'];
+  'qsoKind', 'qsoLevel', 'qsoShow', 'qsoCrib', 'myCall', 'myName', 'myQth', 'myRig', 'myAnt', 'startLevel', 'pileupDifficulty', 'morselDifficulty', 'morselLength', 'caveCodes'];
 const UNITS = { wpm: ' wpm', charGap: ' dits', wordGap: ' dits', volume: '', pitch: ' Hz', ditPercent: '%', dahPercent: '%', latency: '%', startLevel: '' };
 for (const [key, { name }] of Object.entries(M32Morse.KOCH)) $('sequence').add(new Option(name, key));
 for (const [key, { name }] of Object.entries(M32QsoBot.KINDS)) $('qsoKind').add(new Option(name, key));
 for (const [key, { name, callLength }] of Object.entries(M32Pileup.DIFFICULTIES)) $('pileupDifficulty').add(new Option(name + (callLength ? ' (3-character calls)' : ''), key));
+for (const [key, { name, start, min }] of Object.entries(M32Morsel.DIFFICULTIES)) $('morselDifficulty').add(new Option(`${name}: from ${start} down to ${min} wpm${key === 'normal' ? ', as the device' : ''}`, key));
+M32Morsel.LENGTHS.forEach(({ name }, i) => $('morselLength').add(new Option(/^\d$/.test(name) ? `${name} letters` : `${name.replace('max', 'Up to')} letters`, i)));
 for (const [key, { name }] of Object.entries(GAMES)) {
   const b = element('button', '', name);
   b.dataset.game = key;
@@ -295,7 +297,8 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     change({ wpm: Math.min(50, Math.max(5, settings.wpm + (e.code === 'ArrowUp' ? 1 : -1))) });
   } else if (e.code === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A' && !e.repeat) toggle();
-  else if (e.key === 'r' && !e.repeat) practice?.again();
+  else if (e.key === 'r' && !e.repeat) practice?.again?.();
+  else if (e.key === 's' && !e.repeat && settings.view === 'games') practice?.skip?.();
 });
 document.addEventListener('keyup', (e) => {
   const name = ['dit', 'dah'].find((n) => settings[n].code === e.code);
@@ -393,7 +396,7 @@ let lastState = null;
 
 function renderKoch() {
   const all = allCharacters(), current = practised(), own = usesOwnSet();
-  $('koch').hidden = !['learn', 'echo', 'listen', 'games'].includes(settings.view) || (settings.view === 'games' && (practice.state !== 'idle' || settings.game !== 'invaders'))
+  $('koch').hidden = !['learn', 'echo', 'listen', 'games'].includes(settings.view) || (settings.view === 'games' && (practice.state !== 'idle' || !['invaders', 'morsel'].includes(settings.game)))
     || (['echo', 'listen'].includes(settings.view) && ['calls', 'own'].includes(settings[contentKey()]));
   $('setRow').hidden = settings.view === 'learn';
   $('kochTitle').textContent = own ? `Your own set: ${current.length} character${current.length === 1 ? '' : 's'}` : `Lesson ${settings.lesson} of ${all.length}`;

@@ -85,7 +85,21 @@ body[data-view=qso] #stage { grid-template-rows: auto auto auto 3.5rem; }
 #invaders .prosign, #hud .prosign, #board .prosign { text-decoration: overline; }
 #invaders .hit { opacity: 0; scale: 1.5; transition: opacity .2s, scale .2s; }
 #field[data-game=invaders] { background: linear-gradient(var(--ground) 80%, color-mix(in srgb, var(--wrong) 12%, var(--ground)) 80%); }
-#field:not([data-game=invaders]) #invaders, #field:not([data-game=pileup]) #pileup, #field:not([data-game=cave]) #cave { display: none; }
+#field:not([data-game=invaders]) #invaders, #field:not([data-game=pileup]) #pileup, #field:not([data-game=morsel]) #morsel, #field:not([data-game=cave]) #cave { display: none; }
+#morsel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: 1rem; }
+#morsel p { margin: 0; min-height: 1.5em; font-size: 1.2rem; } #morsel p.right { color: var(--right); } #morsel p.wrong, #morsel p.skipped { color: var(--wrong); }
+#morsel .boxes { display: flex; gap: min(1rem, 2cqw); margin-bottom: 1.2rem; }
+#morsel .boxes span { position: relative; display: grid; place-items: center; width: min(5rem, 13cqw); aspect-ratio: 1; border: 2px solid var(--line); border-radius: 8px;
+                      background: var(--panel); font: 600 min(3rem, 8cqw) ui-monospace, monospace; }
+#morsel .boxes small { position: absolute; bottom: -1.6rem; font: .85rem system-ui, sans-serif; color: var(--accent); }
+#morsel .boxes .reveal { border-color: var(--accent); } #morsel .boxes .hint { color: var(--accent); }
+#morsel .boxes .right { border-color: var(--right); background: color-mix(in srgb, var(--right) 22%, var(--panel)); }
+#morsel .boxes .wrong { border-color: var(--wrong); background: color-mix(in srgb, var(--wrong) 22%, var(--panel)); }
+#morsel .boxes .shown, #morsel .boxes .skipped { border-color: var(--soft); color: var(--soft); }
+#board ul.words { list-style: none; padding: 0; display: grid; grid-template-columns: auto auto auto; gap: .2rem 1rem; align-items: center; }
+#board ul.words li { display: contents; } #board ul.words li > span { gap: .55rem; }
+#board ul.words i { width: .3rem; height: .3rem; border-radius: .15rem; background: var(--accent); } #board ul.words i.dah { width: .9rem; }
+#board ul.words small { color: var(--soft); } #board ul.words .wrong b { color: var(--wrong); }
 #pileup { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1rem; }
 #pileup p { margin: 0; }
 #pileup .call, #pileup .keyed { font: 600 3.2rem/1.2 ui-monospace, monospace; }

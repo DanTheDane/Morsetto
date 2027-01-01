@@ -32,7 +32,7 @@
     <div id="game">
       <nav id="games" aria-label="Game"></nav>
       <dl id="hud"></dl>
-      <div id="field" role="group"><div id="invaders"></div><div id="pileup"></div>
+      <div id="field" role="group"><div id="invaders"></div><div id="pileup"></div><div id="morsel"></div>
         <div id="cave" hidden><div id="story" tabindex="0" role="log" aria-label="The story"></div><p id="command"></p>
           <div id="caveSide"><svg id="caveMap" viewBox="0 0 31 23" role="img" aria-label="Plan of the cave"></svg><dl id="facts"></dl>
             <dl id="commands"></dl><p class="soft">N, E, S and W move you. Short names will do: T F takes the fuel.</p></div></div>
@@ -145,6 +145,12 @@
     <legend>Fight the Pileup</legend>
     <label><span>Difficulty</span><select id="pileupDifficulty"></select></label>
   </fieldset>
+  <fieldset data-in="morsel">
+    <legend>Morsel</legend>
+    <label><span>Difficulty</span><select id="morselDifficulty"></select></label>
+    <label><span>Word length</span><select id="morselLength"></select></label>
+    <p class="soft">Words are made only of the characters you practise.</p>
+  </fieldset>
   <fieldset data-in="cave">
     <legend>Radio Cave</legend>
     <label class="check"><input type="checkbox" id="caveCodes"> Show the code of the commands</label>
@@ -155,7 +161,7 @@
     <label><span>Volume <output data-for="volume"></output></span><input type="range" id="volume" min="0" max="10"></label>
     <label><span>Pitch <output data-for="pitch"></output></span><input type="range" id="pitch" min="300" max="900" step="10"></label>
     <label data-in="echo learn qso"><span>Your own keying</span><select id="ownPitch"><option value="0">Same pitch</option><option value="1">Slightly higher</option><option value="-1">Slightly lower</option></select></label>
-    <label class="check" data-in="echo learn invaders pileup"><input type="checkbox" id="signals"> Sound for right and wrong</label>
+    <label class="check" data-in="echo learn invaders pileup morsel"><input type="checkbox" id="signals"> Sound for right and wrong</label>
   </fieldset>
   <fieldset>
     <legend>Paddle</legend>
@@ -187,6 +193,7 @@
 <script src="qsobot.js"></script>
 <script src="invaders.js"></script>
 <script src="pileup.js"></script>
+<script src="morsel.js"></script>
 <script src="radiocave.js"></script>
 <script src="stats.js"></script>
 <script src="progress.js"></script>

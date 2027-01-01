@@ -22,7 +22,7 @@ others under *Paddle*. Settings and results are kept in the browser, for this ad
 | `practice.js` | the practice runs: Echo trainer and Learn a character, and Listening |
 | `content.js`, `abbreviations.js` | what comes next: characters, words, call signs, sentences, your own text |
 | `qsobot.js` | the QSO partner: what it sends, what it understands, whose turn it is |
-| `invaders.js`, `pileup.js`, `radiocave.js` | the rules of the games Morse Invaders, Fight the Pileup and Radio Cave |
+| `invaders.js`, `pileup.js`, `morsel.js`, `radiocave.js` | the rules of the games Morse Invaders, Fight the Pileup, Morsel and Radio Cave |
 | `games.js` | how the games look, and their best scores |
 | `stats.js`, `progress.js` | the numbers and the charts of the Progress page |
 | `app.js`, `index.html`, `style.css` | the page |
@@ -48,6 +48,12 @@ Fight the Pileup follows `MorsePileup.cpp`, played alone. Differences: calls hav
 mistakes and lost callers make no sound, which would disturb the keying; eight dits delete what you keyed; a wrong answer does not show the right one; you see how long each waiting caller stays;
 it keeps the best five scores; the end screen lists the calls that gave up. A wrong answer costs the streak but no points, as in the
 firmware (the manual says 50).
+
+Morsel follows `MorseMorsel.cpp`, played alone, with its word lists and numbers. Differences: the characters are those of your lesson or
+your own set; a word's clock stops while the game is paused and does not count the time its result is shown; there is an Easy difficulty, the default, whose clue
+begins at 40 wpm and slows to 15 (Normal is the device's 48 to 18); R plays the clue again at any time, and it plays again by itself after
+5 quiet seconds instead of 12; a skipped word is shown; the clue lies slightly below your own pitch; there is no return to the lobby
+after a minute of nothing; a game ended early is not scored; the end screen lists the words with their code.
 
 Radio Cave follows `MorseRadioCave.cpp`, with its texts. Differences: the story stays on the page as a log; gaps between words do not matter
 (`ta ke fuel` works); a command that is not complete yet gets 5 seconds instead of 17.5 dits; `s`, `e`, `w`, `i` and `h` wait 5 dits, so that

@@ -142,8 +142,9 @@ class Invaders {
 }
 
 // The best five, best first. Returns {scores, rank}; rank is -1 when the entry is not among them
-function addScore(scores, entry, most = 5) {
-  let rank = scores.findIndex((s) => entry.score > s.score);
+// lower: fewer points are better (a time)
+function addScore(scores, entry, most = 5, lower = false) {
+  let rank = scores.findIndex((s) => (lower ? entry.score < s.score : entry.score > s.score));
   if (rank < 0) rank = scores.length;
   if (!entry.score || rank >= most) return { scores, rank: -1 };
   return { scores: [...scores.slice(0, rank), entry, ...scores.slice(rank)].slice(0, most), rank };
