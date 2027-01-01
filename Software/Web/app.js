@@ -13,7 +13,7 @@ const DEFAULTS = {
   set: 'lesson', own: [], echoContent: 'groups', listenContent: 'groups', size: '1', wordLength: 'any', region: 0, ownText: '', max: 0,
   prompting: 'sound', repeats: 3, thinkSeconds: 5, after: 'go', show: 'after', twice: false,
   qsoKind: 'sota', qsoLevel: 'beginner', qsoShow: 'sounding', qsoCrib: true, myCall: '', myName: '', myQth: '', myRig: '', myAnt: '',
-  game: 'invaders', startLevel: 1, pileupDifficulty: 'easy',
+  game: 'invaders', startLevel: 1, pileupDifficulty: 'easy', caveCodes: true,
   volume: 6, pitch: 600, ownPitch: 1, signals: true, mode: 'A', ditPercent: 75, dahPercent: 45, latency: 50, charPause: 0,
   dit: { code: 'BracketLeft', label: 'å  or  [' }, dah: { code: 'BracketRight', label: '¨  or  ]' },
 };
@@ -37,7 +37,7 @@ function change(values) {
 // The inputs whose id is the name of a setting
 const INPUTS = ['wpm', 'charGap', 'wordGap', 'adaptSpeed', 'set', 'sequence', 'size', 'wordLength', 'region', 'ownText', 'max', 'prompting', 'repeats',
   'thinkSeconds', 'after', 'show', 'twice', 'volume', 'pitch', 'ownPitch', 'signals', 'mode', 'ditPercent', 'dahPercent', 'latency', 'charPause',
-  'qsoKind', 'qsoLevel', 'qsoShow', 'qsoCrib', 'myCall', 'myName', 'myQth', 'myRig', 'myAnt', 'startLevel', 'pileupDifficulty'];
+  'qsoKind', 'qsoLevel', 'qsoShow', 'qsoCrib', 'myCall', 'myName', 'myQth', 'myRig', 'myAnt', 'startLevel', 'pileupDifficulty', 'caveCodes'];
 const UNITS = { wpm: ' wpm', charGap: ' dits', wordGap: ' dits', volume: '', pitch: ' Hz', ditPercent: '%', dahPercent: '%', latency: '%', startLevel: '' };
 for (const [key, { name }] of Object.entries(M32Morse.KOCH)) $('sequence').add(new Option(name, key));
 for (const [key, { name }] of Object.entries(M32QsoBot.KINDS)) $('qsoKind').add(new Option(name, key));
@@ -48,6 +48,7 @@ for (const [key, { name }] of Object.entries(GAMES)) {
   b.onclick = () => { settings.game = key; show('games'); };
   $('games').append(b);
 }
+$('commands').append(...CAVE_COMMANDS.flatMap(([key, text]) => [element('dt', '', key.toUpperCase(), ...codeOf([key])), element('dd', '', text)]));
 for (const id of INPUTS) {
   const input = $(id), isNumber = typeof DEFAULTS[id] === 'number';
   input.addEventListener(input.type === 'range' || input.type === 'text' || id === 'ownText' ? 'input' : 'change', () => {
@@ -448,6 +449,7 @@ function renderProgress() {
 function render() {
   const progress = settings.view === 'progress';
   document.body.dataset.view = settings.view;
+  $('commands').classList.toggle('plain', !settings.caveCodes);
   for (const b of $('modes').children) b.toggleAttribute('aria-current', b.dataset.mode === settings.view);
   $('stage').hidden = $('settings').hidden = progress;
   $('progress').hidden = !progress;
@@ -504,7 +506,7 @@ $('erase').onclick = async () => {
 $('modes').onclick = (e) => { if (e.target.dataset.mode) show(e.target.dataset.mode); };
 $('go').onclick = toggle;
 $('again').onclick = () => practice?.again();
-$('endGame').onclick = () => practice.end();
+$('endGame').onclick = endGame;
 $('clear').onclick = () => { free = ''; render(); };
 $('advance').querySelector('button').onclick = () => { setLesson(settings.lesson + 1); show('learn'); };
 $('mode').addEventListener('change', sendMode);

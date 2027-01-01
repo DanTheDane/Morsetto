@@ -22,7 +22,7 @@ others under *Paddle*. Settings and results are kept in the browser, for this ad
 | `practice.js` | the practice runs: Echo trainer and Learn a character, and Listening |
 | `content.js`, `abbreviations.js` | what comes next: characters, words, call signs, sentences, your own text |
 | `qsobot.js` | the QSO partner: what it sends, what it understands, whose turn it is |
-| `invaders.js`, `pileup.js` | the rules of the games Morse Invaders and Fight the Pileup |
+| `invaders.js`, `pileup.js`, `radiocave.js` | the rules of the games Morse Invaders, Fight the Pileup and Radio Cave |
 | `games.js` | how the games look, and their best scores |
 | `stats.js`, `progress.js` | the numbers and the charts of the Progress page |
 | `app.js`, `index.html`, `style.css` | the page |
@@ -48,6 +48,10 @@ Fight the Pileup follows `MorsePileup.cpp`, played alone. Differences: calls hav
 mistakes and lost callers make no sound, which would disturb the keying; eight dits delete what you keyed; a wrong answer does not show the right one; you see how long each waiting caller stays;
 it keeps the best five scores; the end screen lists the calls that gave up. A wrong answer costs the streak but no points, as in the
 firmware (the manual says 50).
+
+Radio Cave follows `MorseRadioCave.cpp`, with its texts. Differences: the story stays on the page as a log; gaps between words do not matter
+(`ta ke fuel` works); a command that is not complete yet gets 5 seconds instead of 17.5 dits; `s`, `e`, `w`, `i` and `h` wait 5 dits, so that
+`solder` and `help` can be keyed; keying ends a CW clue; the operating room no longer calls the choke disconnected once it is installed.
 
 Neither the QSO partner nor the games count towards *Progress*.
 

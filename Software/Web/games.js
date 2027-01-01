@@ -11,7 +11,8 @@ const kindOf = (token) => (token.length > 1 ? 'prosign' : /[0-9]/.test(token) ? 
 const colored = (token) => element('b', kindOf(token), signOf(token));
 
 // Each game: name; intro; stats: what the best scores say besides the points; make(io); start(): the problem, if it cannot begin;
-// phase(game); hud(game): [label, ...nodes] each; render(game), draw(game): on a change, and for every picture; over(game): the end screen
+// phase(game); hud(game): [label, ...nodes] each, beside the lives; render(game), draw(game): on a change, and for every picture; over(game): the end screen.
+// A story (Radio Cave) has no scores and no lives: it keeps itself, and its buttons say something else (go, restart)
 const GAMES = {
   invaders: {
     name: 'Morse Invaders',
@@ -107,7 +108,47 @@ const GAMES = {
       ];
     },
   },
+
+  cave: {
+    name: 'Radio Cave',
+    intro: 'An abandoned radio station in a mountain. Explore it, repair it, and answer a call that has gone unheard for 50 years. You key every command.',
+    story: true,
+    make(io) {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(scoresKey())); } catch { /* damaged: from the beginning */ }
+      return new M32RadioCave.RadioCave({ ...io,
+        play: (text, wpm) => play([[0, 0.4], ...M32Morse.notes(E.tokenize(text), { wpm, hz: 696 })], true, true),
+        save: (data) => localStorage.setItem(scoresKey(), JSON.stringify(data)) }, saved);
+    },
+    start: () => practice.start(),
+    go: (game) => (game.state !== 'idle' ? 'Stop' : game.begun ? 'Continue' : game.finished ? 'Play again' : 'Start'),
+    restart: (game) => (game.state === 'idle' && game.begun ? 'Start over' : null),
+    phase: (game) => (game.sounding ? 'Listen. Keying cuts it off.' : 'Key a command'),
+    render(game) {
+      $('cave').hidden = !game.s;
+      if (!game.s) return;
+      const { s } = game, { ROOMS, ITEMS } = M32RadioCave;
+      $('story').replaceChildren(...game.log.map(({ kind, text }) => element('p', kind, text)));
+      $('story').scrollTop = 1e6;
+      $('command').textContent = game.keyed.toUpperCase() || ' ';
+      $('caveMap').replaceChildren(...ROOMS.slice(1).map(({ name, map: [x, y, width, height] }, i) => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', 'rect'), title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+        for (const [key, value] of Object.entries({ x, y, width, height, rx: 0.4 })) el.setAttribute(key, value);
+        el.setAttribute('class', i + 1 === s.room ? 'here' : s.visited.includes(i + 1) ? 'seen' : '');
+        title.textContent = s.visited.includes(i + 1) ? name : 'Not seen yet';
+        el.append(title);
+        return el;
+      }));
+      $('facts').replaceChildren(...[['You are in', ROOMS[s.room].name], ['Ways out', game.exits.join('  ') || 'None'],
+        ['You carry', game.carried.map((it) => ITEMS[it].name).join(', ') || 'Nothing'], ['Steps', String(s.steps)]]
+        .flatMap(([label, text]) => [element('dt', '', label), element('dd', '', text)]));
+    },
+    draw() {},
+    board: () => [],
+  },
 };
+const CAVE_COMMANDS = [['l', 'Look (at a thing)'], ['i', 'What you carry'], ['t', 'Take an item'], ['d', 'Drop an item'], ['u', 'Use a thing'], ['f', 'Fix an item'],
+  ['r', 'Read a thing'], ['k', 'Key a word'], ['h', 'Help']];
 const gameNow = () => GAMES[settings.game];
 
 ///////////////////////////// scores and time
@@ -118,7 +159,7 @@ let scores = [], rank = -1;
 function newGame() {
   rank = -1;
   scores = [];
-  try { scores = JSON.parse(localStorage.getItem(scoresKey())) || []; } catch { /* damaged: none */ }
+  if (!gameNow().story) try { scores = JSON.parse(localStorage.getItem(scoresKey())) || []; } catch { /* damaged: none */ }
   return gameNow().make({
     wpm: () => settings.wpm, sound: gameSound, stop: io.stop, changed: () => { render(); animate(); },
     over: (game) => {
@@ -157,6 +198,7 @@ function scoreTable() {
 }
 
 function board(game) {
+  if (gameNow().story && game.s) return [];
   if (game.state === 'paused') return [element('p', 'title', 'Paused')];
   if (game.state !== 'idle') return gameNow().board(game);
   const best = scores.length ? [element('p', 'soft', 'Best scores'), scoreTable()] : [];
@@ -169,8 +211,10 @@ function renderGame() {
   $('games').hidden = running;
   for (const b of $('games').children) b.toggleAttribute('aria-current', b.dataset.game === settings.game);
   $('phase').textContent = running ? gameNow().phase(game) : gameNow().intro;
+  const { story } = gameNow();
+  $('hud').hidden = !!story;
   $('hud').style.visibility = running || game.finished ? '' : 'hidden';
-  if (running || game.finished) {
+  if (!story && (running || game.finished)) {
     const lives = element('dd', 'lives', ...Array.from({ length: game.lives }, () => element('i', '')));
     lives.role = 'img';
     lives.setAttribute('aria-label', String(game.lives));
@@ -181,8 +225,15 @@ function renderGame() {
   gameNow().render(game);
   $('board').replaceChildren(...board(game));
   $('go').hidden = false;
-  $('go').textContent = state === 'paused' ? 'Continue' : running ? 'Pause' : game.finished ? 'Play again' : 'Start';
-  $('endGame').hidden = state !== 'paused';
+  $('go').textContent = story ? gameNow().go(game) : state === 'paused' ? 'Continue' : running ? 'Pause' : game.finished ? 'Play again' : 'Start';
+  const end = story ? gameNow().restart(game) : state === 'paused' ? 'End this game' : null;
+  $('endGame').hidden = !end;
+  $('endGame').textContent = end;
   $('tally').textContent = '';
   $('field').setAttribute('aria-label', name);
+}
+
+async function endGame() {
+  if (!gameNow().story) practice.end();
+  else if (confirm('Start the story over from the beginning?')) { await wakeSound(); practice.restart(); }
 }
