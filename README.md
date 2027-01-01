@@ -1,6 +1,7 @@
-# Morserino in the browser
+# Morsetto
 
-The Morserino's trainers with a desktop layout, without a Morserino. Everything runs in the browser.
+*Morserino in the browser.* The trainers and games of the [Morserino-32](https://github.com/oe1wkl/Morserino-32), with a desktop
+layout, without a Morserino. Everything runs in the browser.
 
 ```sh
 python3 serve.py

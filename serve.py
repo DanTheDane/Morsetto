@@ -32,7 +32,7 @@ if __name__ == "__main__":
         server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Handler, directory=HERE))
     except OSError as e:
         sys.exit(f"Cannot use port {PORT} ({e.strerror}). If the app is already being served, open {url}")
-    print(f"Morserino is at {url} - press Ctrl+C to stop")
+    print(f"Morsetto is at {url} - press Ctrl+C to stop")
     if "--no-browser" not in sys.argv and subprocess.run(["open", "-a", "Google Chrome", url], stderr=subprocess.DEVNULL).returncode:
         print("Chrome was not found: open the address in your browser")
     try:
