@@ -183,7 +183,7 @@ test('a character lost to the beginning of a call does not stop the game', () =>
   assert.equal(g.keying, false);
 });
 
-test('calls have three characters on Easy, and any length otherwise', () => {
+test('calls have three characters on Easy, four on Normal, and any length otherwise', () => {
   const { prefixes } = JSON.parse(fs.readFileSync(path.join(__dirname, '../../Utilities/m32_trainer_corpus.json'), 'utf8')), rng = mulberry32(3);
   const lengths = (difficulty) => {
     const seen = new Set(), io = { call: (maxLength) => randomCall(prefixes, { maxLength, rng }).call, wpm: () => 20, play() {}, stop() {}, sound() {}, changed() {}, over() {} };
@@ -193,5 +193,6 @@ test('calls have three characters on Easy, and any length otherwise', () => {
     return seen;
   };
   assert.deepEqual([...lengths('easy')], [3]);
-  for (const difficulty of ['normal', 'hard', 'expert']) assert.ok(Math.max(...lengths(difficulty)) > 6);
+  assert.deepEqual([...lengths('normal')], [4]);
+  for (const difficulty of ['hard', 'expert']) assert.ok(Math.max(...lengths(difficulty)) > 6);
 });

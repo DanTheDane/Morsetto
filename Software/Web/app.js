@@ -13,6 +13,7 @@ const DEFAULTS = {
   set: 'lesson', own: [], echoContent: 'groups', listenContent: 'groups', size: '1', wordLength: 'any', region: 0, ownText: '', max: 0,
   prompting: 'sound', repeats: 3, thinkSeconds: 5, after: 'go', show: 'after', twice: false,
   qsoKind: 'sota', qsoLevel: 'beginner', qsoShow: 'sounding', qsoCrib: true, myCall: '', myName: '', myQth: '', myRig: '', myAnt: '',
+  guideOpen: true,
   game: 'invaders', startLevel: 1, pileupDifficulty: 'easy', morselDifficulty: 'easy', morselLength: 1, caveCodes: true,
   volume: 6, pitch: 600, ownPitch: 1, signals: true, mode: 'A', ditPercent: 75, dahPercent: 45, latency: 50, charPause: 0,
   dit: { code: 'BracketLeft', label: 'å  or  [' }, dah: { code: 'BracketRight', label: '¨  or  ]' },
@@ -41,7 +42,8 @@ const INPUTS = ['wpm', 'charGap', 'wordGap', 'adaptSpeed', 'set', 'sequence', 's
 const UNITS = { wpm: ' wpm', charGap: ' dits', wordGap: ' dits', volume: '', pitch: ' Hz', ditPercent: '%', dahPercent: '%', latency: '%', startLevel: '' };
 for (const [key, { name }] of Object.entries(M32Morse.KOCH)) $('sequence').add(new Option(name, key));
 for (const [key, { name }] of Object.entries(M32QsoBot.KINDS)) $('qsoKind').add(new Option(name, key));
-for (const [key, { name, callLength }] of Object.entries(M32Pileup.DIFFICULTIES)) $('pileupDifficulty').add(new Option(name + (callLength ? ' (3-character calls)' : ''), key));
+for (const [key, { name, callLength, chars }] of Object.entries(M32Pileup.DIFFICULTIES))
+  $('pileupDifficulty').add(new Option(name + (callLength ? ' (3-character calls)' : chars ? ` (${chars}-character calls)` : ''), key));
 for (const [key, { name, start, min }] of Object.entries(M32Morsel.DIFFICULTIES)) $('morselDifficulty').add(new Option(`${name}: from ${start} down to ${min} wpm${key === 'normal' ? ', as the device' : ''}`, key));
 M32Morsel.LENGTHS.forEach(({ name }, i) => $('morselLength').add(new Option(/^\d$/.test(name) ? `${name} letters` : `${name.replace('max', 'Up to')} letters`, i)));
 for (const [key, { name }] of Object.entries(GAMES)) {
@@ -139,7 +141,7 @@ async function wakeSound() {
 }
 
 // The pitch setting is that of the player's own key; what is played to them can lie beside it
-function heardPitch() { return settings.pitch * (17 / 18) ** (['echo', 'learn', 'qso'].includes(settings.view) ? settings.ownPitch : 0); }
+function heardPitch() { return settings.pitch * (17 / 18) ** (['echo', 'learn', 'qso'].includes(settings.view) || settings.view === 'games' && settings.game === 'fox' ? settings.ownPitch : 0); }
 
 function sendSettings() {
   node?.port.postMessage({ wpm: settings.wpm, volume: 0.6 * (settings.volume / 10) ** 2, pitch: settings.pitch,
@@ -396,7 +398,7 @@ let lastState = null;
 
 function renderKoch() {
   const all = allCharacters(), current = practised(), own = usesOwnSet();
-  $('koch').hidden = !['learn', 'echo', 'listen', 'games'].includes(settings.view) || (settings.view === 'games' && (practice.state !== 'idle' || !['invaders', 'morsel', 'trail'].includes(settings.game)))
+  $('koch').hidden = !['learn', 'echo', 'listen', 'games'].includes(settings.view) || (settings.view === 'games' && (practice.state !== 'idle' || !['invaders', 'morsel', 'trail', 'fox'].includes(settings.game)))
     || (['echo', 'listen'].includes(settings.view) && ['calls', 'own'].includes(settings[contentKey()]));
   $('setRow').hidden = settings.view === 'learn';
   $('kochTitle').textContent = own ? `Your own set: ${current.length} character${current.length === 1 ? '' : 's'}` : `Lesson ${settings.lesson} of ${all.length}`;
@@ -459,6 +461,7 @@ function render() {
   renderSettings();
   renderStage();
   renderKoch();
+  renderGuide();
   if (progress) renderProgress();
 }
 
@@ -508,6 +511,8 @@ $('erase').onclick = async () => {
 
 $('modes').onclick = (e) => { if (e.target.dataset.mode) show(e.target.dataset.mode); };
 $('go').onclick = toggle;
+$('guide').open = settings.guideOpen;
+$('guide').addEventListener('toggle', () => { if ($('guide').open !== settings.guideOpen) change({ guideOpen: $('guide').open }); });
 $('again').onclick = () => practice?.again();
 $('endGame').onclick = endGame;
 $('clear').onclick = () => { free = ''; render(); };

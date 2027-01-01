@@ -10,10 +10,10 @@
 
 // patience: how long a caller waits; slowest, fastest: time between callers, by streak; first: callers at the start;
 // drops: lost callers that cost a life; plays: times a call is heard before it is shown;
-// callLength: as the firmware's Length Calls, 1 = three characters, 0 = any
+// callLength: as the firmware's Length Calls, 1 = three characters, 0 = any; chars: only calls this long, where one is found
 const DIFFICULTIES = {
   easy: { name: 'Easy', patience: 45, slowest: 12, fastest: 5, first: 1, drops: 5, plays: 3, callLength: 1 },
-  normal: { name: 'Normal', patience: 30, slowest: 8, fastest: 3, first: 1, drops: 4, plays: 3, callLength: 0 },
+  normal: { name: 'Normal', patience: 30, slowest: 8, fastest: 3, first: 1, drops: 4, plays: 3, callLength: 0, chars: 4 },
   hard: { name: 'Hard', patience: 20, slowest: 5, fastest: 2, first: 2, drops: 3, plays: 2, callLength: 0 },
   expert: { name: 'Expert', patience: 12, slowest: 3.5, fastest: 1.5, first: 3, drops: 2, plays: 1, callLength: 0 },
 };
@@ -79,7 +79,11 @@ class Pileup {
   }
 
   _newCall() {
-    const draw = () => this.io.call(this.rules.callLength);
+    const { callLength, chars } = this.rules, draw = () => {
+      let call = this.io.call(callLength);
+      for (let i = 0; chars && call.length !== chars && i < 100; i++) call = this.io.call(callLength);
+      return call;
+    };
     let call = draw();
     for (let i = 0; i < 5 && this.callers.some((c) => c.call === call); i++) call = draw();
     return call;

@@ -13,6 +13,34 @@ const colored = (token) => element('b', kindOf(token), signOf(token));
 // Each game: name; intro; stats: what the best scores say besides the points; make(io); start(): the problem, if it cannot begin;
 // phase(game); hud(game): [label, ...nodes] each, beside the lives; render(game), draw(game): on a change, and for every picture; over(game): the end screen.
 // A story (Radio Cave) has no scores and no lives: it keeps itself, and its buttons say something else (go, restart)
+// What Trailblazer and Fox Hunt share
+const mazeSound = (ok) => play(settings.signals ? SIGNALS[ok] : [], true, true);
+const MAZE = {
+  lives: false, most: M32Grid.MOST,
+  score: (s) => `${s.score} cpm`,
+  entry: (game) => ({ lesson: usesOwnSet() ? null : settings.lesson, steps: game.steps, wrong: game.wrong, time: game.time }),
+  stats: (s) => [s.lesson ? `Lesson ${s.lesson}` : 'Own set', `${s.steps} steps`, `${s.wrong} wrong`, M32Morsel.clock(s.time)],
+  start() {
+    if (!practised().length) return PROBLEMS.characters;
+    practice.start(practised());
+  },
+  hud(game) {
+    return [['Steps', `${game.pos} of ${game.steps}`], ['Wrong', game.wrong], ['Time', element('span', 'clock', M32Morsel.clock(game.time))],
+      ['Speed', element('span', 'cpm', `${game.score} cpm`)]];
+  },
+  draw(game) {
+    const clock = $('hud').querySelector('.clock'), speed = $('hud').querySelector('.cpm');
+    if (clock) clock.textContent = M32Morsel.clock(game.time);
+    if (speed) speed.textContent = `${game.score} cpm`;
+  },
+  board: () => [],
+  over(game) {
+    if (!game.complete) return [element('p', '', 'Stopped before the end, so there is no score.')];
+    return [element('p', 'title', `${game.score} characters a minute`),
+      element('p', '', `${game.steps} steps in ${M32Morsel.clock(game.time)}, ${game.wrong} wrong (+${M32Grid.WRONG_PENALTY} s each).`)];
+  },
+};
+
 const GAMES = {
   invaders: {
     name: 'Morse Invaders',
@@ -161,37 +189,35 @@ const GAMES = {
   },
 
   trail: {
+    ...MAZE,
     name: 'Trailblazer',
     intro: 'A hidden path leads through a field of characters. Key the highlighted one to step into it, all the way to the right edge.',
-    lives: false, most: M32Grid.MOST,
-    score: (s) => `${s.score} cpm`,
-    entry: (game) => ({ lesson: usesOwnSet() ? null : settings.lesson, steps: game.steps, wrong: game.wrong, time: game.time }),
-    stats: (s) => [s.lesson ? `Lesson ${s.lesson}` : 'Own set', `${s.steps} steps`, `${s.wrong} wrong`, M32Morsel.clock(s.time)],
-    make: (io) => new M32Grid.Trailblazer({ ...io, sound: (ok) => play(settings.signals ? SIGNALS[ok] : [], true, true) }),
-    start() {
-      if (!practised().length) return PROBLEMS.characters;
-      practice.start(practised());
-    },
+    make: (io) => new M32Grid.Trailblazer({ ...io, sound: mazeSound }),
     phase: () => 'Key the highlighted character to step into it.',
-    hud(game) {
-      return [['Steps', `${game.pos} of ${game.steps}`], ['Wrong', game.wrong], ['Time', element('span', 'clock', M32Morsel.clock(game.time))],
-        ['Speed', element('span', 'cpm', `${game.score} cpm`)]];
-    },
     render(game) {
-      if (game.state === 'idle' || !game.grid) { $('maze').replaceChildren(); return; }
-      drawMaze(game, { showNext: true });
+      if (!drawMaze(game, { showNext: true })) return;
       $('maze').append(element('p', 'wrong', game.flash ? `Not ${signOf(game.flash.token).toUpperCase()}` : ' '));
     },
-    draw(game) {
-      const clock = $('hud').querySelector('.clock'), speed = $('hud').querySelector('.cpm');
-      if (clock) clock.textContent = M32Morsel.clock(game.time);
-      if (speed) speed.textContent = `${game.score} cpm`;
-    },
-    board: () => [],
-    over(game) {
-      if (!game.complete) return [element('p', '', 'Stopped before the end, so there is no score.')];
-      return [element('p', 'title', `${game.score} characters a minute`),
-        element('p', '', `${game.steps} steps in ${M32Morsel.clock(game.time)}, ${game.wrong} wrong (+${M32Grid.WRONG_PENALTY} s each).`)];
+  },
+
+  fox: {
+    ...MAZE,
+    name: 'Fox Hunt',
+    intro: 'A hidden path leads through a field of characters. You only hear the next one: find it beside you and key the direction it lies in.',
+    make: (io) => new M32Grid.FoxHunt({ ...io, sound: mazeSound,
+      play: (token) => play([[0, 0.05], ...M32Morse.notes([token], { wpm: settings.wpm, hz: heardPitch() })], true, true) }),
+    phase: (game) => (game.sounding ? 'Listen. Keying cuts it off.' : 'Key the direction of the character you heard. R plays it again.'),
+    render(game) {
+      if (!drawMaze(game, { showNext: false })) return;
+      const arrows = { n: '↑', e: '→', s: '↓', w: '←' }, names = { n: 'Up', e: 'Right', s: 'Down', w: 'Left' };
+      const flash = game.flash && (game.direction(game.flash.token) ? 'Not that way' : `${signOf(game.flash.token).toUpperCase()} is not a direction`);
+      $('maze').append(
+        element('div', 'legend', ...Object.entries(game.legend).map(([d, { letter, substituted }]) => {
+          const key = element('span', substituted ? 'substituted' : '', arrows[d], ' ', element('b', '', letter.toUpperCase()), ...codeOf(letter === '?' ? [] : [letter]));
+          key.title = `${names[d]}: key ${letter.toUpperCase()}` + (substituted ? ` (in place of ${d.toUpperCase()}, not learned yet)` : '');
+          return key;
+        })),
+        element('p', 'wrong', flash || ' '));
     },
   },
 
@@ -237,8 +263,9 @@ const CAVE_COMMANDS = [['l', 'Look (at a thing)'], ['i', 'What you carry'], ['t'
   ['r', 'Read a thing'], ['k', 'Key a word'], ['h', 'Help']];
 const gameNow = () => GAMES[settings.game];
 
-// The maze of Trailblazer and Fox Hunt: the walked trail, the player, and in Trailblazer the next cell
+// The maze of Trailblazer and Fox Hunt: the walked trail, the player, and in Trailblazer the next cell. False when there is none
 function drawMaze(game, { showNext }) {
+  if (game.state === 'idle' || !game.grid) { $('maze').replaceChildren(); return false; }
   const { COLS, ROWS } = M32Grid, { grid, path, pos } = game, svg = 'http://www.w3.org/2000/svg';
   const trail = document.createElementNS(svg, 'svg'), line = document.createElementNS(svg, 'polyline');
   trail.setAttribute('viewBox', `0 0 ${COLS} ${ROWS}`);
@@ -249,6 +276,7 @@ function drawMaze(game, { showNext }) {
   const cells = grid.map((token, i) => element('span', [i === here ? 'here' : i === next ? 'next' : '', i === at(0) ? 'start' : '', i === at(path.length - 1) ? 'end' : '', kindOf(token)].join(' '),
     signOf(token).toUpperCase()));
   $('maze').replaceChildren(element('div', 'board', trail, element('div', 'cells', ...cells)));
+  return true;
 }
 
 ///////////////////////////// scores and time

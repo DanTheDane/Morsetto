@@ -87,3 +87,77 @@ test('a pause stops the clock; ending early gives no score', () => {
   g.end();
   assert.ok(g.finished && !g.complete && !g.log.includes('over'));
 });
+
+test('Fox Hunt\'s numbers are those of the firmware', () => {
+  const src = read('MorseFoxHunt.cpp');
+  assert.strictEqual(G.REPLAY * 1000, +src.match(/FH_IDLE_REPLAY_MS\s+(\d+)/)[1]);
+  assert.strictEqual(G.OK_PAUSE * 1000, +src.match(/FH_OK_PAUSE_MS\s+(\d+)/)[1]);
+});
+
+test('a direction is its compass letter once learned, or else another learned letter', () => {
+  const m32 = kochChars('m32');
+  const letters = (chars) => Object.values(G.directions(chars)).map((d) => d.letter + (d.substituted ? '*' : '')).join(' ');
+  assert.strictEqual(letters([...'nsewabc']), 'n e s w');
+  assert.strictEqual(letters([...'kmr']), 'k* ?* m* r*');        // substituted in the firmware's order: n, s, w, e
+  const lesson6 = G.directions(m32.slice(0, 6));
+  assert.ok(Object.values(lesson6).every((d) => m32.slice(0, 6).includes(d.letter)));
+  assert.strictEqual(new Set(Object.values(lesson6).map((d) => d.letter)).size, 4);
+});
+
+function hunt() {
+  const log = [], io = { sound: (ok) => log.push(ok ? 'ok' : 'err'), play: (t) => { log.push('play ' + t); h.endsIn = 0.5; }, stop: () => { log.push('stop'); h.endsIn = null; },
+    changed() {}, over: () => log.push('over') };
+  const h = new G.FoxHunt(io, mulberry32(11));
+  h.start(kochChars('m32').slice(0, 20));
+  return Object.assign(h, {
+    log, endsIn: null,
+    run(seconds) {
+      for (let t = 0; t < seconds; t += 0.02) { h.tick(0.02); if (h.endsIn !== null && (h.endsIn -= 0.02) <= 0) { h.endsIn = null; h.played(); } }
+    },
+    way() {
+      const [c, r] = h.path[h.pos], [nc, nr] = h.path[h.pos + 1];
+      return h.legend[Object.keys(G.DIRECTIONS).find((d) => G.DIRECTIONS[d][0] === nc - c && G.DIRECTIONS[d][1] === nr - r)].letter;
+    },
+  });
+}
+
+test('Fox Hunt plays the next character; the right direction steps, anything else is wrong', () => {
+  const h = hunt();
+  h.run(1);
+  assert.deepStrictEqual(h.log, [`play ${h.next}`]);
+  const right = h.way(), other = Object.values(h.legend).map((d) => d.letter).find((l) => l !== right);
+  h.character(other);
+  h.character('5');
+  assert.deepStrictEqual([h.pos, h.wrong], [0, 2]);
+  h.character(right);
+  assert.strictEqual(h.pos, 1);
+  h.run(0.2);
+  assert.strictEqual(h.log.at(-1), 'ok');
+  h.run(0.2);
+  assert.strictEqual(h.log.at(-1), `play ${h.next}`);
+});
+
+test('Fox Hunt: keying cuts the character, a quiet player hears it again, R plays it at once', () => {
+  const h = hunt();
+  h.run(0.7);
+  assert.ok(h.sounding);
+  h.element();
+  assert.deepStrictEqual([h.sounding, h.log.at(-1)], [false, 'stop']);
+  h.character('<err>');
+  const before = h.log.length;
+  h.run(G.REPLAY - 0.2);
+  assert.strictEqual(h.log.length, before);
+  h.run(0.4);
+  assert.strictEqual(h.log.at(-1), `play ${h.next}`);
+  h.run(1);
+  h.again();
+  assert.strictEqual(h.log.filter((l) => l.startsWith('play')).length, 3);
+});
+
+test('Fox Hunt ends at the right edge, scored as Trailblazer', () => {
+  const h = hunt();
+  while (h.state === 'playing') { h.run(1); h.character(h.way()); }
+  assert.ok(h.complete);
+  assert.strictEqual(h.log.at(-1), 'over');
+  assert.strictEqual(h.score, G.cpm(h.time, h.steps, 0));
+});

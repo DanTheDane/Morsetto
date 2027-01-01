@@ -22,7 +22,8 @@ others under *Paddle*. Settings and results are kept in the browser, for this ad
 | `practice.js` | the practice runs: Echo trainer and Learn a character, and Listening |
 | `content.js`, `abbreviations.js` | what comes next: characters, words, call signs, sentences, your own text |
 | `qsobot.js` | the QSO partner: what it sends, what it understands, whose turn it is |
-| `invaders.js`, `pileup.js`, `morsel.js`, `grid.js`, `radiocave.js` | the rules of the games Morse Invaders, Fight the Pileup, Morsel, Trailblazer and Radio Cave |
+| `invaders.js`, `pileup.js`, `morsel.js`, `grid.js`, `radiocave.js` | the rules of the games Morse Invaders, Fight the Pileup, Morsel, Trailblazer and Fox Hunt, and Radio Cave |
+| `guide.js` | how each mode and game works, shown under it |
 | `games.js` | how the games look, and their best scores |
 | `stats.js`, `progress.js` | the numbers and the charts of the Progress page |
 | `app.js`, `index.html`, `style.css` | the page |
@@ -44,7 +45,7 @@ Morse Invaders follows `MorseGame.cpp`, in six lanes as the manual describes. Di
 its sounds play beside the keying instead of waiting for it; the points needed for an extra life start again with each game;
 it can begin at level 20 at most; the end screen shows which characters landed.
 
-Fight the Pileup follows `MorsePileup.cpp`, played alone. Differences: calls have three characters on Easy; a right answer counts after a short pause instead of 1.2 seconds;
+Fight the Pileup follows `MorsePileup.cpp`, played alone. Differences: calls have three characters on Easy and four on Normal; a right answer counts after a short pause instead of 1.2 seconds;
 mistakes and lost callers make no sound, which would disturb the keying; eight dits delete what you keyed; a wrong answer does not show the right one; you see how long each waiting caller stays;
 it keeps the best five scores; the end screen lists the calls that gave up. A wrong answer costs the streak but no points, as in the
 firmware (the manual says 50).
@@ -58,6 +59,9 @@ after a minute of nothing; a game ended early is not scored; the end screen list
 Trailblazer follows `MorseTrailblazer.cpp` and the maze of `MorseGridEngine.cpp`, played alone, scored in characters a minute as
 `MorseGridScore.cpp` does. Differences: the characters are those of your lesson or your own set, from the first lesson on (the device
 needs lesson 6); a wrong character is also shown, not only heard; the clock stops while the game is paused; a game ended early is not scored.
+
+Fox Hunt follows `MorseFoxHunt.cpp` on the same maze, with the same differences; besides, the character plays again 5.5 seconds after
+it or your last keying ended, not after it began, and the direction keys show their code.
 
 Radio Cave follows `MorseRadioCave.cpp`, with its texts. Differences: the story stays on the page as a log; gaps between words do not matter
 (`ta ke fuel` works); a command that is not complete yet gets 5 seconds instead of 17.5 dits; `s`, `e`, `w`, `i` and `h` wait 5 dits, so that

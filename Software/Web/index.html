@@ -50,6 +50,8 @@
     <p id="transcript"></p>
   </section>
 
+  <details id="guide"><summary></summary><div id="guideText"></div></details>
+
   <p id="message" role="alert" hidden></p>
   <p id="advance" hidden><span></span> <button>Go to the next lesson</button></p>
 
@@ -160,8 +162,8 @@
     <legend>Sound</legend>
     <label><span>Volume <output data-for="volume"></output></span><input type="range" id="volume" min="0" max="10"></label>
     <label><span>Pitch <output data-for="pitch"></output></span><input type="range" id="pitch" min="300" max="900" step="10"></label>
-    <label data-in="echo learn qso"><span>Your own keying</span><select id="ownPitch"><option value="0">Same pitch</option><option value="1">Slightly higher</option><option value="-1">Slightly lower</option></select></label>
-    <label class="check" data-in="echo learn invaders pileup morsel trail"><input type="checkbox" id="signals"> Sound for right and wrong</label>
+    <label data-in="echo learn qso fox"><span>Your own keying</span><select id="ownPitch"><option value="0">Same pitch</option><option value="1">Slightly higher</option><option value="-1">Slightly lower</option></select></label>
+    <label class="check" data-in="echo learn invaders pileup morsel trail fox"><input type="checkbox" id="signals"> Sound for right and wrong</label>
   </fieldset>
   <fieldset>
     <legend>Paddle</legend>
@@ -199,6 +201,7 @@
 <script src="stats.js"></script>
 <script src="progress.js"></script>
 <script src="games.js"></script>
+<script src="guide.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
