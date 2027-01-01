@@ -12,6 +12,7 @@ const DEFAULTS = {
   set: 'lesson', own: [], echoContent: 'groups', listenContent: 'groups', size: '1', wordLength: 'any', region: 0, ownText: '', max: 0,
   prompting: 'sound', repeats: 3, thinkSeconds: 5, after: 'go', show: 'after', twice: false,
   qsoKind: 'sota', qsoLevel: 'beginner', qsoShow: 'sounding', qsoCrib: true, myCall: '', myName: '', myQth: '', myRig: '', myAnt: '',
+  startLevel: 1,
   volume: 6, pitch: 620, ownPitch: 1, signals: true, mode: 'A', ditPercent: 75, dahPercent: 45, latency: 50, charPause: 0,
   dit: { code: 'BracketLeft', label: 'å  or  [' }, dah: { code: 'BracketRight', label: '¨  or  ]' },
 };
@@ -30,8 +31,8 @@ function change(values) {
 // The inputs whose id is the name of a setting
 const INPUTS = ['wpm', 'charGap', 'wordGap', 'adaptSpeed', 'set', 'sequence', 'size', 'wordLength', 'region', 'ownText', 'max', 'prompting', 'repeats',
   'thinkSeconds', 'after', 'show', 'twice', 'volume', 'pitch', 'ownPitch', 'signals', 'mode', 'ditPercent', 'dahPercent', 'latency', 'charPause',
-  'qsoKind', 'qsoLevel', 'qsoShow', 'qsoCrib', 'myCall', 'myName', 'myQth', 'myRig', 'myAnt'];
-const UNITS = { wpm: ' wpm', charGap: ' dits', wordGap: ' dits', volume: '', pitch: ' Hz', ditPercent: '%', dahPercent: '%', latency: '%' };
+  'qsoKind', 'qsoLevel', 'qsoShow', 'qsoCrib', 'myCall', 'myName', 'myQth', 'myRig', 'myAnt', 'startLevel'];
+const UNITS = { wpm: ' wpm', charGap: ' dits', wordGap: ' dits', volume: '', pitch: ' Hz', ditPercent: '%', dahPercent: '%', latency: '%', startLevel: '' };
 for (const [key, { name }] of Object.entries(M32Morse.KOCH)) $('sequence').add(new Option(name, key));
 for (const [key, { name }] of Object.entries(M32QsoBot.KINDS)) $('qsoKind').add(new Option(name, key));
 for (const id of INPUTS) {
@@ -55,7 +56,7 @@ const usesOwnSet = () => settings.set === 'own' && settings.view !== 'learn';
 const practised = () => (usesOwnSet() ? allCharacters().filter((t) => settings.own.includes(t)) : lessonCharacters());
 
 function newContent() {
-  content = new M32Content.Content({ kind: settings[contentKey()], chars: practised(), ordered: !usesOwnSet(), size: settings.size,
+  content = new M32Content.Content({ kind: settings.view === 'games' ? 'groups' : settings[contentKey()], chars: practised(), ordered: !usesOwnSet(), size: settings.size,
     wordLength: settings.wordLength, region: settings.region, ownText: settings.ownText, corpus, mastery });
 }
 
@@ -135,6 +136,24 @@ function play(notes, listen) {
 
 const SIGNALS = { true: [[440, 0.1], [587, 0.197]], false: [[366, 0.1], [330, 0.197]] };    // the Pocket's OK and ERR
 
+// Sounds of a game: beside the keyer, so that they never disturb the keying. [Hz, seconds] each, from MorseGame.cpp
+const GAME_SOUNDS = {
+  hit: [[880, 0.04], [1320, 0.04]], miss: [[330, 0.06]], lost: [[660, 0.08], [440, 0.08], [330, 0.12]], life: [[1047, 0.05], [1319, 0.05]],
+  level: [[523, 0.06], [659, 0.06], [784, 0.06], [1047, 0.1]], over: [[440, 0.2], [349, 0.2], [294, 0.2], [262, 0.4]],
+};
+function gameSound(name) {
+  if (!settings.signals || !context) return;
+  const tone = new OscillatorNode(context), loud = new GainNode(context, { gain: 0 });
+  const volume = 0.35 * (settings.volume / 10) ** 2;
+  let at = context.currentTime + 0.01;
+  loud.gain.setTargetAtTime(volume, at, 0.002);
+  tone.start(at);
+  for (const [hz, seconds] of GAME_SOUNDS[name]) { tone.frequency.setValueAtTime(hz, at); at += seconds; }
+  loud.gain.setTargetAtTime(0, at, 0.005);
+  tone.stop(at + 0.05);
+  tone.connect(loud).connect(context.destination);
+}
+
 function fromKeyer(e) {
   if (e.type === 'element') practice?.element?.();
   else if (e.type === 'char') {
@@ -170,7 +189,7 @@ const io = {
 
 // The contact stands still while the page is not in front
 const TICK = 0.05;
-setInterval(() => { if (document.hasFocus()) practice?.tick?.(TICK); }, TICK * 1000);
+setInterval(() => { if (settings.view === 'qso' && document.hasFocus()) practice.tick(TICK); }, TICK * 1000);
 
 function newBot() {
   let whole = null;
@@ -183,11 +202,43 @@ function newBot() {
   });
 }
 
+///////////////////////////// games
+
+const SCORES_KEY = 'm32.invaders';
+let scores = [], rank = -1;
+try { scores = JSON.parse(localStorage.getItem(SCORES_KEY)) || []; } catch { /* damaged: none */ }
+
+function newGame() {
+  rank = -1;
+  return new M32Invaders.Invaders({
+    pick: () => content.scheduler.pickChar(), wpm: () => settings.wpm, sound: gameSound, changed: () => { render(); animate(); },
+    over: (game) => {
+      const entry = { score: game.score, level: game.level, wpm: settings.wpm, lesson: usesOwnSet() ? null : settings.lesson, t: Date.now() };
+      ({ scores, rank } = M32Invaders.addScore(scores, entry));
+      localStorage.setItem(SCORES_KEY, JSON.stringify(scores));
+    },
+  });
+}
+
+let lastFrame = null;                 // time of the last picture while a game runs
+function animate() {
+  if (lastFrame !== null) return;
+  lastFrame = performance.now();
+  const picture = (now) => {
+    if (settings.view !== 'games' || ['idle', 'paused'].includes(practice.state)) { lastFrame = null; return; }
+    practice.tick(Math.min(0.1, Math.max(0, now - lastFrame) / 1000));      // never negative: the first picture can be older than its request
+    lastFrame = now;
+    drawInvaders();
+    requestAnimationFrame(picture);
+  };
+  requestAnimationFrame(picture);
+}
+
 function show(view) {
   practice?.pause();
   settings.view = view;
   practice = view === 'listen' ? new M32Practice.Listening(io)
-    : view === 'learn' || view === 'echo' ? new M32Practice.Practice(io, { learn: view === 'learn' }) : view === 'qso' ? newBot() : null;
+    : view === 'learn' || view === 'echo' ? new M32Practice.Practice(io, { learn: view === 'learn' }) : view === 'qso' ? newBot() : view === 'games' ? newGame() : null;
   tally = { right: 0, all: 0 };
   say('');
   newContent();
@@ -196,12 +247,17 @@ function show(view) {
 
 async function toggle() {
   say('');
-  const asleep = context?.state !== 'running';
+  const asleep = context?.state !== 'running', before = practice?.state;
   await wakeSound();
   if (asleep) await new Promise((done) => setTimeout(done, 500));    // its clock is uneven at first, which garbles keying
-  if (!practice || (asleep && practice.state !== 'idle')) return;     // a second click came first
+  if (!practice || practice.state !== before) return;     // a second click came first
   if (settings.view === 'qso' && !corpus) return say('The list of stations could not be loaded. Reload the page.');
-  if (practice.state === 'waiting') practice.next();
+  if (settings.view === 'games') {
+    if (practice.state === 'paused') practice.resume();
+    else if (practice.state !== 'idle') practice.pause();
+    else if (!practised().length) say(PROBLEMS.characters);
+    else { rank = -1; practice.start(settings.startLevel); }
+  } else if (practice.state === 'waiting') practice.next();
   else if (practice.state === 'idle') { tally = { right: 0, all: 0 }; $('typed').value = ''; practice.start(); }
   else practice.pause();
 }
@@ -305,11 +361,80 @@ function renderQso() {
   $('tally').textContent = running ? `They send at ${bot.wpm} wpm.${done}` : '';
 }
 
+const element = (tag, className, ...children) => {
+  const el = Object.assign(document.createElement(tag), { className });
+  el.append(...children);
+  return el;
+};
+const signOf = (token) => token.replace(/[<>]/g, '');
+const kindOf = (token) => (token.length > 1 ? 'prosign' : /[0-9]/.test(token) ? 'number' : /[a-z]/.test(token) ? 'letter' : 'sign');
+
+function drawInvaders() {
+  const box = $('invaders'), there = new Map([...box.children].filter((el) => !el.classList.contains('hit')).map((el) => [+el.dataset.id, el]));
+  const { TOP, BOTTOM, LANES } = M32Invaders;
+  for (const v of practice.invaders) {
+    let el = there.get(v.id);
+    if (!el) {
+      el = element('b', kindOf(v.token), signOf(v.token));
+      el.dataset.id = v.id;
+      el.style.left = `${(v.lane + 0.5) * 100 / LANES - 6.5}%`;
+      box.append(el);
+    }
+    there.delete(v.id);
+    el.style.transform = `translateY(${(v.y - TOP) * 100 / (BOTTOM - TOP)}cqh)`;
+  }
+  for (const el of there.values()) { el.classList.add('hit'); setTimeout(() => el.remove(), 200); }
+}
+
+function scoreTable() {
+  return element('table', '', element('tbody', '', ...scores.map((s, i) => element('tr', i === rank ? 'new' : '',
+    ...[`${i + 1}.`, s.score, s.lesson ? `Lesson ${s.lesson}` : 'Own set', `Level ${s.level}`, `${s.wpm} wpm`].map((text) => element('td', '', String(text)))))));
+}
+
+function board(game) {
+  if (game.state === 'countdown') return [element('p', 'count', game.count), element('p', 'soft', `Level ${game.level}`)];
+  if (game.state === 'levelUp') return [element('p', 'title', `Level ${game.level}`)];
+  if (game.state === 'paused') return [element('p', 'title', 'Paused')];
+  if (game.state === 'playing') return [];
+  const best = scores.length ? [element('p', 'soft', 'Best scores'), scoreTable()] : [];
+  if (!game.finished) return [element('p', 'title', 'Morse Invaders'), ...best];
+  const missed = [...new Set(game.dropped)];
+  return [
+    element('p', 'title', rank === 0 ? 'Your best score yet' : rank > 0 ? 'One of your best scores' : 'Game over'),
+    element('p', '', `${game.score} points at level ${game.level}` + (game.accuracy === null ? '' : `. ${game.accuracy}% right: ${game.hits} hit, ${game.misses} miskeyed, ${game.dropped.length} landed.`)),
+    ...(missed.length ? [element('p', 'soft', 'These got past you'), element('ul', '', ...missed.map((token) => element('li', '', element('b', kindOf(token), signOf(token)), ...codeOf([token]))))] : []),
+    ...best,
+  ];
+}
+
+function renderGame() {
+  const game = practice, { state } = game, running = state !== 'idle';
+  $('phase').textContent = running ? 'Key the characters before they land. Low ones, in the red zone, count double.' : 'Characters fall. Key one to destroy it before it lands.';
+  $('hud').style.visibility = running || game.finished ? '' : 'hidden';
+  if (game.level) {
+    $('lives').replaceChildren(...Array.from({ length: game.lives }, () => element('i', '')));
+    $('lives').setAttribute('aria-label', String(game.lives));
+    $('level').textContent = game.level;
+    $('lastKeyed').replaceChildren(element('span', kindOf(game.last), signOf(game.last)));
+    const factor = M32Invaders.streakFactor(game.streak + 1);
+    $('score').replaceChildren(String(game.score), ...(factor > 1 ? [' ', element('small', '', `×${factor}`)] : []));
+  }
+  $('invaders').style.visibility = state === 'playing' ? '' : 'hidden';      // nothing to study while it is paused
+  drawInvaders();
+  $('board').replaceChildren(...board(game));
+  $('go').hidden = false;
+  $('go').textContent = state === 'paused' ? 'Continue' : running ? 'Pause' : game.finished ? 'Play again' : 'Start';
+  $('endGame').hidden = state !== 'paused';
+  $('tally').textContent = '';
+}
+
 function renderStage() {
-  const qso = settings.view === 'qso';
-  for (const id of ['prompt', 'code', 'answer', 'transcript']) $(id).hidden = qso;
+  const qso = settings.view === 'qso', game = settings.view === 'games';
+  for (const id of ['prompt', 'code', 'answer', 'transcript']) $(id).hidden = qso || game;
+  $('game').hidden = !game;
+  $('endGame').hidden = true;
   $('qso').hidden = $('crib').hidden = !qso;
-  if (qso) { $('typing').hidden = $('again').hidden = $('clear').hidden = true; renderQso(); return; }
+  if (qso || game) { $('typing').hidden = $('again').hidden = $('clear').hidden = true; if (qso) renderQso(); else renderGame(); return; }
   const { view } = settings, p = practice, state = p?.state, running = p && state !== 'idle', listen = view === 'listen';
   const typing = listen && settings.after === 'type';
   let shown = null;
@@ -354,7 +479,8 @@ let lastState = null;
 
 function renderKoch() {
   const all = allCharacters(), current = practised(), own = usesOwnSet();
-  $('koch').hidden = !['learn', 'echo', 'listen'].includes(settings.view) || (settings.view !== 'learn' && ['calls', 'own'].includes(settings[contentKey()]));
+  $('koch').hidden = !['learn', 'echo', 'listen', 'games'].includes(settings.view) || (settings.view === 'games' && practice.state !== 'idle')
+    || (['echo', 'listen'].includes(settings.view) && ['calls', 'own'].includes(settings[contentKey()]));
   $('setRow').hidden = settings.view === 'learn';
   $('kochTitle').textContent = own ? `Your own set: ${current.length} character${current.length === 1 ? '' : 's'}` : `Lesson ${settings.lesson} of ${all.length}`;
   $('legendText').textContent = own ? 'Click characters to add or remove them.' : 'Click a character to make it your lesson: you then practise it and everything before it.';
@@ -464,6 +590,7 @@ $('erase').onclick = async () => {
 $('modes').onclick = (e) => { if (e.target.dataset.mode) show(e.target.dataset.mode); };
 $('go').onclick = toggle;
 $('again').onclick = () => practice?.again();
+$('endGame').onclick = () => practice.end();
 $('clear').onclick = () => { free = ''; render(); };
 $('advance').querySelector('button').onclick = () => { setLesson(settings.lesson + 1); show('learn'); };
 $('mode').addEventListener('change', sendMode);

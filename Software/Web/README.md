@@ -22,6 +22,7 @@ others under *Paddle*. Settings and results are kept in the browser, for this ad
 | `practice.js` | the practice runs: Echo trainer and Learn a character, and Listening |
 | `content.js`, `abbreviations.js` | what comes next: characters, words, call signs, sentences, your own text |
 | `qsobot.js` | the QSO partner: what it sends, what it understands, whose turn it is |
+| `invaders.js` | Morse Invaders: the rules, without the drawing |
 | `stats.js`, `progress.js` | the numbers and the charts of the Progress page |
 | `app.js`, `index.html`, `style.css` | the page |
 | `keyer-test.html` | measures the delay from key press to sound |
@@ -37,6 +38,11 @@ so that a sign-off is not cut short; `qrs` or `qrq` alone repeats the last over 
 for one item (also exchange, rig, antenna, weather, age), and `rpt qth` gives the town in a Standard QSO; `k` also ends an over without a report; station details get the normal
 time to answer; in a contest the other station also calls CQ after 5 seconds; it follows your speed setting during a contact;
 a word ends after 6 dits instead of 7.
+
+Morse Invaders follows `MorseGame.cpp`, in six lanes as the manual describes. Differences: weak characters come up more often;
+its sounds play beside the keying instead of waiting for it; the points needed for an extra life start again with each game;
+it can begin at level 20 at most; the end screen shows which characters landed.
+Neither the QSO partner nor the game counts towards *Progress*.
 
 ## Tests
 
