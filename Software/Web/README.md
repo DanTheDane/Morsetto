@@ -22,7 +22,8 @@ others under *Paddle*. Settings and results are kept in the browser, for this ad
 | `practice.js` | the practice runs: Echo trainer and Learn a character, and Listening |
 | `content.js`, `abbreviations.js` | what comes next: characters, words, call signs, sentences, your own text |
 | `qsobot.js` | the QSO partner: what it sends, what it understands, whose turn it is |
-| `invaders.js` | Morse Invaders: the rules, without the drawing |
+| `invaders.js`, `pileup.js` | the rules of the games Morse Invaders and Fight the Pileup |
+| `games.js` | how the games look, and their best scores |
 | `stats.js`, `progress.js` | the numbers and the charts of the Progress page |
 | `app.js`, `index.html`, `style.css` | the page |
 | `keyer-test.html` | measures the delay from key press to sound |
@@ -42,7 +43,13 @@ a word ends after 6 dits instead of 7.
 Morse Invaders follows `MorseGame.cpp`, in six lanes as the manual describes. Differences: weak characters come up more often;
 its sounds play beside the keying instead of waiting for it; the points needed for an extra life start again with each game;
 it can begin at level 20 at most; the end screen shows which characters landed.
-Neither the QSO partner nor the game counts towards *Progress*.
+
+Fight the Pileup follows `MorsePileup.cpp`, played alone. Differences: calls have three characters on Easy; a right answer counts after a short pause instead of 1.2 seconds;
+mistakes and lost callers make no sound, which would disturb the keying; eight dits delete what you keyed; a wrong answer does not show the right one; you see how long each waiting caller stays;
+it keeps the best five scores; the end screen lists the calls that gave up. A wrong answer costs the streak but no points, as in the
+firmware (the manual says 50).
+
+Neither the QSO partner nor the games count towards *Progress*.
 
 ## Tests
 

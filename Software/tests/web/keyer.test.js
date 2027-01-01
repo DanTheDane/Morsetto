@@ -145,3 +145,20 @@ test('playing: exact lengths, the paddles silent until the end, and then live', 
   for (let block = 0; block < 100; block++) p.process([], [[new Float32Array(128)]]);
   assert.deepEqual(port.sent, []);
 });
+
+test('playing with cut: a paddle ends it at once and keys', () => {
+  let Processor;
+  const port = { sent: [], postMessage(m) { this.sent.push(m); } };
+  const run = new Function('registerProcessor', 'AudioWorkletProcessor', 'sampleRate', 'currentFrame', workletSource());
+  run((name, c) => { Processor = c; }, class { constructor() { this.port = port; } }, RATE, 0);
+  const p = new Processor();
+  port.onmessage({ data: { type: 'play', id: 1, listen: true, cut: true, notes: [[500, 5]] } });
+  for (let block = 0; block < 10; block++) p.process([], [[new Float32Array(128)]]);
+  assert.deepEqual(port.sent, []);
+  port.onmessage({ data: { type: 'paddle', which: DIT, down: true, id: 0 } });
+  p.process([], [[new Float32Array(128)]]);
+  assert.equal(port.sent[0].type, 'element');
+  port.onmessage({ data: { type: 'paddle', which: DIT, down: false, id: 0 } });
+  for (let block = 0; block < 400; block++) p.process([], [[new Float32Array(128)]]);
+  assert.deepEqual(port.sent.filter((m) => m.type === 'char' || m.type === 'played'), [{ type: 'char', code: '.' }]);
+});

@@ -30,9 +30,9 @@
     <div id="qso" tabindex="0" role="log" aria-label="The contact"></div>
     <p id="crib"></p>
     <div id="game">
-      <dl id="hud"><div><dt>Lives</dt><dd id="lives" role="img"></dd></div><div><dt>Level</dt><dd id="level"></dd></div>
-        <div><dt>You keyed</dt><dd id="lastKeyed"></dd></div><div><dt>Score</dt><dd id="score"></dd></div></dl>
-      <div id="field"><div id="invaders"></div><div id="board"></div></div>
+      <nav id="games" aria-label="Game"></nav>
+      <dl id="hud"></dl>
+      <div id="field" role="group"><div id="invaders"></div><div id="pileup"></div><div id="board"></div></div>
     </div>
     <form id="typing"><input id="typed" type="text" aria-label="What you heard" placeholder="Type what you hear" autocomplete="off" autocapitalize="off" spellcheck="false">
       <button>Check</button></form>
@@ -87,7 +87,7 @@
   <fieldset>
     <legend>Speed</legend>
     <label><span>Speed <output data-for="wpm"></output></span><input type="range" id="wpm" min="5" max="50"></label>
-    <label data-in="echo listen qso"><span>Gap between characters <output data-for="charGap"></output></span><input type="range" id="charGap" min="3" max="20"></label>
+    <label data-in="echo listen qso pileup"><span>Gap between characters <output data-for="charGap"></output></span><input type="range" id="charGap" min="3" max="20"></label>
     <label data-in="listen qso"><span>Gap between words <output data-for="wordGap"></output></span><input type="range" id="wordGap" min="7" max="60"></label>
     <label class="check" data-in="echo"><input type="checkbox" id="adaptSpeed"> Faster when right, slower when wrong</label>
   </fieldset>
@@ -133,9 +133,13 @@
     <label><span>Rig</span><input type="text" id="myRig" autocomplete="off" spellcheck="false"></label>
     <label><span>Antenna</span><input type="text" id="myAnt" autocomplete="off" spellcheck="false"></label>
   </fieldset>
-  <fieldset data-in="games">
+  <fieldset data-in="invaders">
     <legend>Morse Invaders</legend>
     <label><span>Begin at level <output data-for="startLevel"></output></span><input type="range" id="startLevel" min="1" max="20"></label>
+  </fieldset>
+  <fieldset data-in="pileup">
+    <legend>Fight the Pileup</legend>
+    <label><span>Difficulty</span><select id="pileupDifficulty"></select></label>
   </fieldset>
   <fieldset>
     <legend>Sound</legend>
@@ -173,8 +177,10 @@
 <script src="practice.js"></script>
 <script src="qsobot.js"></script>
 <script src="invaders.js"></script>
+<script src="pileup.js"></script>
 <script src="stats.js"></script>
 <script src="progress.js"></script>
+<script src="games.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

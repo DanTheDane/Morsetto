@@ -248,10 +248,11 @@ function worklet(parts) {
       this.port.onmessage = ({ data }) => {
         if (data.type === 'paddle') {
           this.waiting.push({ ...data, due: currentFrame + this.extraDelay });
-        } else if (data.type === 'play') {      // {notes, id, listen: do the paddles work afterwards?}
+        } else if (data.type === 'play') {      // {notes, id, listen: do the paddles work afterwards? cut: does a paddle end it?}
           this.player.play(data.notes);
           this.playId = data.id;
           this.listening = data.listen;
+          this.cut = data.cut;
           this.keyer.reset();
         } else if (data.type === 'stop') {      // {listen}
           this.player.play([]);
@@ -276,6 +277,7 @@ function worklet(parts) {
     process(inputs, [[out]]) {
       while (this.waiting.length && this.waiting[0].due <= currentFrame) {
         const p = this.waiting.shift();
+        if (p.down && this.cut) { this.player.play([]); this.playId = null; }
         this.keyer.paddle(p.which, p.down, p.id);
       }
       const offset = currentFrame - this.keyer.now;

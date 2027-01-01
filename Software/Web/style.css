@@ -69,19 +69,36 @@ kbd { font: .8em ui-monospace, monospace; border: 1px solid currentColor; border
 body[data-view=qso] #stage { grid-template-rows: auto auto auto 3.5rem; }
 
 #game { justify-self: stretch; margin: .5rem 0 1rem; }
+#games { display: flex; gap: .35rem; flex-wrap: wrap; justify-content: center; margin: .25rem 0 .75rem; }
+#games button[aria-current] { border-color: var(--accent); font-weight: 600; }
 #hud { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 .5rem; }
 #hud dt { color: var(--soft); font-size: .92rem; }
 #hud dd { margin: 0; height: 2rem; font-size: 1.3rem; line-height: 2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 #hud small { color: var(--accent); }
-#lives { display: flex; gap: .35rem; align-items: center; justify-content: center; }
-#lives i { width: .8rem; height: .8rem; border-radius: 50%; background: var(--wrong); }
+#hud .lives { display: flex; gap: .35rem; align-items: center; justify-content: center; }
+#hud .lives i { width: .8rem; height: .8rem; border-radius: 50%; background: var(--wrong); }
 #field { position: relative; container-type: size; height: clamp(18rem, 100vh - 20rem, 36rem); overflow: hidden; border: 1px solid var(--line); border-radius: 6px;
-         background: linear-gradient(var(--ground) 80%, color-mix(in srgb, var(--wrong) 12%, var(--ground)) 80%); }
+         background: var(--ground); }
 #invaders b { position: absolute; top: 0; width: 13%; height: 13.4cqh; display: grid; place-items: center; border-radius: 6px; color: #fff; background: #1f7a3d;
               font: 600 min(8cqh, 2.6rem) ui-monospace, monospace; }
 #invaders .number { background: #806000; } #invaders .sign { background: #b04a00; } #invaders .prosign { background: #8a2a8a; }
-#invaders .prosign, #lastKeyed .prosign, #board .prosign { text-decoration: overline; }
+#invaders .prosign, #hud .prosign, #board .prosign { text-decoration: overline; }
 #invaders .hit { opacity: 0; scale: 1.5; transition: opacity .2s, scale .2s; }
+#field[data-game=invaders] { background: linear-gradient(var(--ground) 80%, color-mix(in srgb, var(--wrong) 12%, var(--ground)) 80%); }
+#field:not([data-game=invaders]) #invaders, #field:not([data-game=pileup]) #pileup { display: none; }
+#pileup { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1rem; }
+#pileup p { margin: 0; }
+#pileup .call, #pileup .keyed { font: 600 3.2rem/1.2 ui-monospace, monospace; }
+#pileup .call span { padding: 0 .15em; } #pileup .done, #pileup .right { color: var(--right); }
+#pileup .call.mine { color: var(--accent); }
+#pileup .call.unknown { font: 1.6rem/2.4 system-ui, sans-serif; color: var(--soft); }
+#pileup .keyed { font-size: 2.2rem; }
+#pileup .wrong { color: var(--wrong); }
+.time { width: min(24rem, 80%); height: .7rem; border-radius: .35rem; background: var(--line); overflow: hidden; }
+.time i { display: block; height: 100%; background: var(--right); }
+.time[data-left=some] i { background: light-dark(#a87400, #e0b040); } .time[data-left=little] i { background: var(--wrong); }
+.waiting { display: flex; gap: .6rem; align-items: center; justify-content: center; width: 100%; height: 1.5rem; }
+.waiting .time { width: 3rem; height: .4rem; }
 #board { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; padding: 1rem; overflow-y: auto; }
 #board > * { margin: 0; }
 #board .count { font-size: 5rem; line-height: 1.1; font-weight: 600; }
