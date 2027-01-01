@@ -396,7 +396,7 @@ let lastState = null;
 
 function renderKoch() {
   const all = allCharacters(), current = practised(), own = usesOwnSet();
-  $('koch').hidden = !['learn', 'echo', 'listen', 'games'].includes(settings.view) || (settings.view === 'games' && (practice.state !== 'idle' || !['invaders', 'morsel'].includes(settings.game)))
+  $('koch').hidden = !['learn', 'echo', 'listen', 'games'].includes(settings.view) || (settings.view === 'games' && (practice.state !== 'idle' || !['invaders', 'morsel', 'trail'].includes(settings.game)))
     || (['echo', 'listen'].includes(settings.view) && ['calls', 'own'].includes(settings[contentKey()]));
   $('setRow').hidden = settings.view === 'learn';
   $('kochTitle').textContent = own ? `Your own set: ${current.length} character${current.length === 1 ? '' : 's'}` : `Lesson ${settings.lesson} of ${all.length}`;

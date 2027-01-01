@@ -85,7 +85,7 @@ body[data-view=qso] #stage { grid-template-rows: auto auto auto 3.5rem; }
 #invaders .prosign, #hud .prosign, #board .prosign { text-decoration: overline; }
 #invaders .hit { opacity: 0; scale: 1.5; transition: opacity .2s, scale .2s; }
 #field[data-game=invaders] { background: linear-gradient(var(--ground) 80%, color-mix(in srgb, var(--wrong) 12%, var(--ground)) 80%); }
-#field:not([data-game=invaders]) #invaders, #field:not([data-game=pileup]) #pileup, #field:not([data-game=morsel]) #morsel, #field:not([data-game=cave]) #cave { display: none; }
+#field:not([data-game=invaders]) #invaders, #field:not([data-game=pileup]) #pileup, #field:not([data-game=morsel]) #morsel, #field:not([data-game=trail]) #maze, #field:not([data-game=cave]) #cave { display: none; }
 #morsel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: 1rem; }
 #morsel p { margin: 0; min-height: 1.5em; font-size: 1.2rem; } #morsel p.right { color: var(--right); } #morsel p.wrong, #morsel p.skipped { color: var(--wrong); }
 #morsel .boxes { display: flex; gap: min(1rem, 2cqw); margin-bottom: 1.2rem; }
@@ -96,6 +96,19 @@ body[data-view=qso] #stage { grid-template-rows: auto auto auto 3.5rem; }
 #morsel .boxes .right { border-color: var(--right); background: color-mix(in srgb, var(--right) 22%, var(--panel)); }
 #morsel .boxes .wrong { border-color: var(--wrong); background: color-mix(in srgb, var(--wrong) 22%, var(--panel)); }
 #morsel .boxes .shown, #morsel .boxes .skipped { border-color: var(--soft); color: var(--soft); }
+#maze { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; padding: 1rem 2.2rem; }
+#maze p { margin: 0; min-height: 1.5em; font-size: 1.2rem; } #maze p.wrong { color: var(--wrong); }
+#maze .board { position: relative; width: 100%; max-width: 60rem; aspect-ratio: 12 / 4; max-height: 75cqh; }
+#maze svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#maze polyline { fill: none; stroke: var(--accent); stroke-width: min(1.6cqw, 14px); stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: .55; }
+#maze .cells { position: absolute; inset: 0; display: grid; grid-template: repeat(4, 1fr) / repeat(12, 1fr); }
+#maze .cells span { position: relative; display: grid; place-items: center; font: 600 min(4.5cqw, 2rem) ui-monospace, monospace; }
+#maze .cells .prosign { font-size: min(3.2cqw, 1.4rem); text-decoration: overline; }
+#maze .cells .here { margin: 12%; border-radius: 50%; background: var(--soft); color: var(--ground); }
+#maze .cells .next { margin: 6%; border-radius: 6px; background: light-dark(#f2c200, #e0b040); color: #000; }
+#maze .cells .start::before, #maze .cells .end::after { content: ''; position: absolute; top: calc(50% - .45rem); border: .45rem solid transparent; }
+#maze .cells .start::before { left: -1.4rem; border-left: .7rem solid var(--wrong); }
+#maze .cells .end::after { right: -1.5rem; border-left: .7rem solid var(--wrong); }
 #board ul.words { list-style: none; padding: 0; display: grid; grid-template-columns: auto auto auto; gap: .2rem 1rem; align-items: center; }
 #board ul.words li { display: contents; } #board ul.words li > span { gap: .55rem; }
 #board ul.words i { width: .3rem; height: .3rem; border-radius: .15rem; background: var(--accent); } #board ul.words i.dah { width: .9rem; }

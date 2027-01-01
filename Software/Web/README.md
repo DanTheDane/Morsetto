@@ -22,7 +22,7 @@ others under *Paddle*. Settings and results are kept in the browser, for this ad
 | `practice.js` | the practice runs: Echo trainer and Learn a character, and Listening |
 | `content.js`, `abbreviations.js` | what comes next: characters, words, call signs, sentences, your own text |
 | `qsobot.js` | the QSO partner: what it sends, what it understands, whose turn it is |
-| `invaders.js`, `pileup.js`, `morsel.js`, `radiocave.js` | the rules of the games Morse Invaders, Fight the Pileup, Morsel and Radio Cave |
+| `invaders.js`, `pileup.js`, `morsel.js`, `grid.js`, `radiocave.js` | the rules of the games Morse Invaders, Fight the Pileup, Morsel, Trailblazer and Radio Cave |
 | `games.js` | how the games look, and their best scores |
 | `stats.js`, `progress.js` | the numbers and the charts of the Progress page |
 | `app.js`, `index.html`, `style.css` | the page |
@@ -54,6 +54,10 @@ your own set; a word's clock stops while the game is paused and does not count t
 begins at 40 wpm and slows to 15 (Normal is the device's 48 to 18); R plays the clue again at any time, and it plays again by itself after
 5 quiet seconds instead of 12; a skipped word is shown; the clue lies slightly below your own pitch; there is no return to the lobby
 after a minute of nothing; a game ended early is not scored; the end screen lists the words with their code.
+
+Trailblazer follows `MorseTrailblazer.cpp` and the maze of `MorseGridEngine.cpp`, played alone, scored in characters a minute as
+`MorseGridScore.cpp` does. Differences: the characters are those of your lesson or your own set, from the first lesson on (the device
+needs lesson 6); a wrong character is also shown, not only heard; the clock stops while the game is paused; a game ended early is not scored.
 
 Radio Cave follows `MorseRadioCave.cpp`, with its texts. Differences: the story stays on the page as a log; gaps between words do not matter
 (`ta ke fuel` works); a command that is not complete yet gets 5 seconds instead of 17.5 dits; `s`, `e`, `w`, `i` and `h` wait 5 dits, so that

@@ -160,6 +160,41 @@ const GAMES = {
     },
   },
 
+  trail: {
+    name: 'Trailblazer',
+    intro: 'A hidden path leads through a field of characters. Key the highlighted one to step into it, all the way to the right edge.',
+    lives: false, most: M32Grid.MOST,
+    score: (s) => `${s.score} cpm`,
+    entry: (game) => ({ lesson: usesOwnSet() ? null : settings.lesson, steps: game.steps, wrong: game.wrong, time: game.time }),
+    stats: (s) => [s.lesson ? `Lesson ${s.lesson}` : 'Own set', `${s.steps} steps`, `${s.wrong} wrong`, M32Morsel.clock(s.time)],
+    make: (io) => new M32Grid.Trailblazer({ ...io, sound: (ok) => play(settings.signals ? SIGNALS[ok] : [], true, true) }),
+    start() {
+      if (!practised().length) return PROBLEMS.characters;
+      practice.start(practised());
+    },
+    phase: () => 'Key the highlighted character to step into it.',
+    hud(game) {
+      return [['Steps', `${game.pos} of ${game.steps}`], ['Wrong', game.wrong], ['Time', element('span', 'clock', M32Morsel.clock(game.time))],
+        ['Speed', element('span', 'cpm', `${game.score} cpm`)]];
+    },
+    render(game) {
+      if (game.state === 'idle' || !game.grid) { $('maze').replaceChildren(); return; }
+      drawMaze(game, { showNext: true });
+      $('maze').append(element('p', 'wrong', game.flash ? `Not ${signOf(game.flash.token).toUpperCase()}` : ' '));
+    },
+    draw(game) {
+      const clock = $('hud').querySelector('.clock'), speed = $('hud').querySelector('.cpm');
+      if (clock) clock.textContent = M32Morsel.clock(game.time);
+      if (speed) speed.textContent = `${game.score} cpm`;
+    },
+    board: () => [],
+    over(game) {
+      if (!game.complete) return [element('p', '', 'Stopped before the end, so there is no score.')];
+      return [element('p', 'title', `${game.score} characters a minute`),
+        element('p', '', `${game.steps} steps in ${M32Morsel.clock(game.time)}, ${game.wrong} wrong (+${M32Grid.WRONG_PENALTY} s each).`)];
+    },
+  },
+
   cave: {
     name: 'Radio Cave',
     intro: 'An abandoned radio station in a mountain. Explore it, repair it, and answer a call that has gone unheard for 50 years. You key every command.',
@@ -201,6 +236,20 @@ const GAMES = {
 const CAVE_COMMANDS = [['l', 'Look (at a thing)'], ['i', 'What you carry'], ['t', 'Take an item'], ['d', 'Drop an item'], ['u', 'Use a thing'], ['f', 'Fix an item'],
   ['r', 'Read a thing'], ['k', 'Key a word'], ['h', 'Help']];
 const gameNow = () => GAMES[settings.game];
+
+// The maze of Trailblazer and Fox Hunt: the walked trail, the player, and in Trailblazer the next cell
+function drawMaze(game, { showNext }) {
+  const { COLS, ROWS } = M32Grid, { grid, path, pos } = game, svg = 'http://www.w3.org/2000/svg';
+  const trail = document.createElementNS(svg, 'svg'), line = document.createElementNS(svg, 'polyline');
+  trail.setAttribute('viewBox', `0 0 ${COLS} ${ROWS}`);
+  trail.setAttribute('preserveAspectRatio', 'none');
+  line.setAttribute('points', path.slice(0, pos + 1).map(([c, r]) => `${c + 0.5},${r + 0.5}`).join(' '));
+  trail.append(line);
+  const at = (i) => path[i][1] * COLS + path[i][0], here = at(pos), next = showNext && pos + 1 < path.length ? at(pos + 1) : -1;
+  const cells = grid.map((token, i) => element('span', [i === here ? 'here' : i === next ? 'next' : '', i === at(0) ? 'start' : '', i === at(path.length - 1) ? 'end' : '', kindOf(token)].join(' '),
+    signOf(token).toUpperCase()));
+  $('maze').replaceChildren(element('div', 'board', trail, element('div', 'cells', ...cells)));
+}
 
 ///////////////////////////// scores and time
 
