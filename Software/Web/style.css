@@ -89,7 +89,7 @@ body[data-view=qso] #stage { grid-template-rows: auto auto auto 3.5rem; }
 #invaders .prosign, #hud .prosign, #board .prosign { text-decoration: overline; }
 #invaders .hit { opacity: 0; scale: 1.5; transition: opacity .2s, scale .2s; }
 #field[data-game=invaders] { background: linear-gradient(var(--ground) 80%, color-mix(in srgb, var(--wrong) 12%, var(--ground)) 80%); }
-#field:not([data-game=invaders]) #invaders, #field:not([data-game=pileup]) #pileup, #field:not([data-game=morsel]) #morsel, #field:not([data-game=trail]):not([data-game=fox]) #maze, #field:not([data-game=cave]) #cave { display: none; }
+#field:not([data-game=invaders]) #invaders, #field:not([data-game=pileup]) #pileup, #field:not([data-game=morsel]) #morsel, #field:not([data-game=trail]):not([data-game=fox]) #maze, #field:not([data-game=cave]) #cave, #field:not([data-game=chain]) #chain { display: none; }
 #morsel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: 1rem; }
 #morsel p { margin: 0; min-height: 1.5em; font-size: 1.2rem; } #morsel p.right { color: var(--right); } #morsel p.wrong, #morsel p.skipped { color: var(--wrong); }
 #morsel .boxes { display: flex; gap: min(1rem, 2cqw); margin-bottom: 1.2rem; }
@@ -231,3 +231,14 @@ thead th { color: var(--soft); font-weight: 400; font-size: .92rem; }
   aside { padding: 0 1.5rem 1.5rem; }
   .meter { width: 4rem; }
 }
+#chain { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: 1rem; }
+#chain .prompt { margin: 0; min-height: 1.2em; font: 600 min(5rem, 18cqh) ui-monospace, monospace; line-height: 1.2; color: light-dark(#a87400, #e0b040); }
+#chain .prompt .prosign { text-decoration: overline; }
+#chain .boxes, #board .chain .boxes { display: grid; gap: min(.6rem, 1.2cqw); }
+#chain .boxes span, #board .chain .boxes span { display: grid; place-items: center; width: min(3.2rem, 6.5cqw); height: min(3.2rem, 6.5cqw); box-sizing: border-box; border: 2px solid var(--line); border-radius: 6px;
+  font: 600 min(1.6rem, 3.4cqw) ui-monospace, monospace; }
+#board .chain .boxes span { width: min(2.4rem, 6cqw); height: min(2.4rem, 6cqw); font-size: min(1.2rem, 3cqw); }
+#chain .boxes .next { border-color: light-dark(#a87400, #e0b040); border-width: 3px; }
+#chain .boxes .right, #board .chain .boxes .right { border-color: var(--right); background: color-mix(in srgb, var(--right) 22%, var(--panel)); }
+#chain .boxes .wrong, #board .chain .boxes .wrong { border-color: var(--wrong); background: color-mix(in srgb, var(--wrong) 22%, var(--panel)); }
+#board .chain .boxes .rest { color: var(--soft); border-style: dashed; }

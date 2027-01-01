@@ -83,6 +83,14 @@ const GUIDE = {
       'A wrong direction, or a letter that is no direction, costs 5 seconds. The score is characters a minute, penalties included.',
       'The characters are those of your lesson, chosen below.'],
   ],
+  chain: [
+    'Each round one new character joins the chain, shown big or played, as you choose under New character. Then key the whole chain from its first character, from memory.',
+    ['The boxes are your place in the chain: the yellow one is next, green ones are done. They stay empty, so the chain lives only in your head.',
+      'There is no sound for right or wrong; the boxes are the only answer. The new character is played once, at your speed and at the pitch of the Echo trainer. Keying cuts it off.',
+      'Characters: random characters of your lesson, chosen below, without prosigns. One mistake a round is forgiven: its box turns red and shows the right one, and you go on. A second mistake ends the game. The score is the longest chain you finished.',
+      'Call signs: one call appears a character at a time, from all characters. When it is complete, a new one begins. No mistake is forgiven. The score is the calls completed, then the characters of the last one.',
+      'At the end the whole chain is shown, in call signs with the rest of the call. Each mode has its own best scores.'],
+  ],
   cave: [
     'A text adventure in an abandoned radio station. Explore, repair the station, and answer a call that has gone unheard for 50 years. You key every command.',
     ['`N`, `E`, `S` and `W` move you. The commands and their codes are listed beside the story; the start of a name is enough, so `T F` takes the fuel.',

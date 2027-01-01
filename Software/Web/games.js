@@ -221,6 +221,48 @@ const GAMES = {
     },
   },
 
+  chain: {
+    name: 'Memory Chain',
+    intro: 'A chain of characters grows by one each round. Key the whole chain from memory, every round.',
+    lives: false, most: M32Chain.MOST,
+    table: (game) => (game?.mode && game.state !== 'idle' ? game.mode : settings.chainMode),
+    score: (s) => (s.mode === 'calls' ? `${s.calls} call${s.calls === 1 ? '' : 's'}` + (s.letters ? ` +${s.letters}` : '') : `${s.chain} long`),
+    entry: (game) => ({ mode: game.mode, prompt: game.prompt, ...(game.mode === 'calls' ? { calls: game.primary, letters: game.secondary }
+      : { chain: game.primary, boxes: game.secondary, errors: game.errors, lesson: usesOwnSet() ? null : settings.lesson }) }),
+    stats: (s) => [...(s.mode === 'calls' ? [] : [`${s.errors} forgiven`, s.lesson ? `Lesson ${s.lesson}` : 'Own set']), M32Chain.PROMPTS[s.prompt]],
+    make: (io) => new M32Chain.Chain({ ...io, call: () => E.randomCall(corpus.prefixes, { maxLength: 0, region: settings.region, commonOnly: true }).call,
+      play: (token) => play([[0, 0.05], ...M32Morse.notes([token], { wpm: settings.wpm, hz: heardPitch() })], true, true) }),
+    start() {
+      if (settings.chainMode === 'calls' && !corpus) return 'The list of call signs could not be loaded. Reload the page.';
+      if (settings.chainMode === 'chars' && !M32Chain.pool(practised()).length) return PROBLEMS.characters;
+      practice.start({ mode: settings.chainMode, prompt: settings.chainPrompt, chars: practised() });
+    },
+    phase(game) {
+      if (game.holding === 'call') return 'Call complete. A new one begins.';
+      if (game.holding) return 'Right. One more comes.';
+      if (game.sounding) return 'Listen to the new character. Keying cuts it off.';
+      if (game.showing) return 'The new character. Now key the whole chain from the start.';
+      return game.mode === 'calls' ? 'Key the call so far, from the start. No mistake is forgiven.'
+        : game.errPos < 0 ? 'Key the whole chain from the start. One mistake a round is forgiven.' : 'Key the rest of the chain. One more mistake ends the game.';
+    },
+    hud: (game) => [...(game.mode === 'calls' ? [['Calls', game.calls], ['Call', `${game.length} of ${game.call.length}`]]
+      : [['Chain', game.length], ['Forgiven', game.errors]]), ['Keyed', `${game.pos} of ${game.length}`]],
+    render(game) {
+      if (game.state === 'idle') { $('chain').replaceChildren(); return; }
+      const shown = game.showing ? game.newest : game.holding === 'call' ? '' : null;
+      $('chain').replaceChildren(element('p', 'prompt', shown ? element('b', kindOf(shown), signOf(shown).toUpperCase()) : game.sounding ? '♪' : ' '), chainBoxes(game));
+    },
+    draw() {},
+    board: () => [],
+    over(game) {
+      if (!game.complete) return [element('p', '', 'Stopped before the end, so there is no score.')];
+      const text = game.mode === 'calls' ? `${game.calls} call${game.calls === 1 ? '' : 's'} completed, and ${game.secondary} character${game.secondary === 1 ? '' : 's'} of the last one.`
+        : game.perfect ? `Perfect! A chain of ${game.length}, with ${game.errors} mistake${game.errors === 1 ? '' : 's'} forgiven.`
+          : `A chain of ${game.primary}, then ${game.secondary} of ${game.length} in the last round. ${game.errors} mistake${game.errors === 1 ? '' : 's'} forgiven.`;
+      return [element('p', '', text), element('div', 'chain', chainBoxes(game))];
+    },
+  },
+
   cave: {
     name: 'Radio Cave',
     intro: 'An abandoned radio station in a mountain. Explore it, repair it, and answer a call that has gone unheard for 50 years. You key every command.',
@@ -263,6 +305,13 @@ const CAVE_COMMANDS = [['l', 'Look (at a thing)'], ['i', 'What you carry'], ['t'
   ['r', 'Read a thing'], ['k', 'Key a word'], ['h', 'Help']];
 const gameNow = () => GAMES[settings.game];
 
+// The boxes of Memory Chain, in rows of 12
+function chainBoxes(game) {
+  const boxes = game.boxes(), el = element('div', 'boxes', ...boxes.map(({ state, letter }) => element('span', `${state} ${letter ? kindOf(letter) : ''}`, letter ? signOf(letter).toUpperCase() : '')));
+  el.style.gridTemplateColumns = `repeat(${Math.min(M32Chain.PER_ROW, boxes.length)}, auto)`;
+  return el;
+}
+
 // The maze of Trailblazer and Fox Hunt: the walked trail, the player, and in Trailblazer the next cell. False when there is none
 function drawMaze(game, { showNext }) {
   if (game.state === 'idle' || !game.grid) { $('maze').replaceChildren(); return false; }
@@ -281,7 +330,8 @@ function drawMaze(game, { showNext }) {
 
 ///////////////////////////// scores and time
 
-const scoresKey = () => 'm32.' + settings.game;
+// A game with more than one table of best scores names the one it plays for (Memory Chain: one for each mode)
+const scoresKey = (game) => 'm32.' + settings.game + (gameNow().table ? '.' + gameNow().table(game) : '');
 let scores = [], rank = -1;
 
 function newGame() {
@@ -293,7 +343,7 @@ function newGame() {
     over: (game) => {
       const { most = 5, lower = false } = gameNow();
       ({ scores, rank } = M32Invaders.addScore(scores, { score: game.score, wpm: settings.wpm, t: Date.now(), ...gameNow().entry(game) }, most, lower));
-      localStorage.setItem(scoresKey(), JSON.stringify(scores));
+      localStorage.setItem(scoresKey(game), JSON.stringify(scores));
     },
   });
 }

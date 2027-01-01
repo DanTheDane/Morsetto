@@ -22,7 +22,7 @@ others under *Paddle*. Settings and results are kept in the browser, for this ad
 | `practice.js` | the practice runs: Echo trainer and Learn a character, and Listening |
 | `content.js`, `abbreviations.js` | what comes next: characters, words, call signs, sentences, your own text |
 | `qsobot.js` | the QSO partner: what it sends, what it understands, whose turn it is |
-| `invaders.js`, `pileup.js`, `morsel.js`, `grid.js`, `radiocave.js` | the rules of the games Morse Invaders, Fight the Pileup, Morsel, Trailblazer and Fox Hunt, and Radio Cave |
+| `invaders.js`, `pileup.js`, `morsel.js`, `grid.js`, `chain.js`, `radiocave.js` | the rules of the games Morse Invaders, Fight the Pileup, Morsel, Trailblazer and Fox Hunt, Memory Chain, and Radio Cave |
 | `guide.js` | how each mode and game works, shown under it |
 | `games.js` | how the games look, and their best scores |
 | `stats.js`, `progress.js` | the numbers and the charts of the Progress page |
@@ -62,6 +62,11 @@ needs lesson 6); a wrong character is also shown, not only heard; the clock stop
 
 Fox Hunt follows `MorseFoxHunt.cpp` on the same maze, with the same differences; besides, the character plays again 5.5 seconds after
 it or your last keying ended, not after it began, and the direction keys show their code.
+
+Memory Chain follows `MorseMemoryChain.cpp`, with its two modes, two prompts and two tables of seven best scores, ranked as the firmware ranks them.
+Differences: the characters are those of your lesson or your own set; keying cuts off a sounded character and counts, where the device
+plays it to the end and drops what was keyed meanwhile; a character cut off by pausing plays again when you continue; call signs follow
+the Calls Region setting, with common prefixes only; a game ended early is not scored; the end screen shows the chain and the rest of the call.
 
 Radio Cave follows `MorseRadioCave.cpp`, with its texts. Differences: the story stays on the page as a log; gaps between words do not matter
 (`ta ke fuel` works); a command that is not complete yet gets 5 seconds instead of 17.5 dits; `s`, `e`, `w`, `i` and `h` wait 5 dits, so that
