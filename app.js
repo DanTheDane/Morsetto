@@ -405,10 +405,15 @@ function renderKoch() {
     || (['echo', 'listen'].includes(settings.view) && ['calls', 'own'].includes(settings[contentKey()]));
   $('setRow').hidden = settings.view === 'learn';
   $('kochTitle').textContent = own ? `Your own set: ${current.length} character${current.length === 1 ? '' : 's'}` : `Lesson ${settings.lesson} of ${all.length}`;
-  $('legendText').textContent = own ? 'Click characters to add or remove them.' : 'Click a character to make it your lesson: you then practise it and everything before it.';
+  // Learning takes only the one character, so the others look the same whichever it is
+  const learning = settings.view === 'learn';
+  $('legendText').textContent = own ? 'Click characters to add or remove them.'
+    : learning ? 'Click a character to learn it. It also becomes your lesson in the Echo trainer.'
+    : 'Click a character to make it your lesson: you then practise it and everything before it.';
+  $('legendMore').hidden = learning;
   const focused = document.activeElement?.closest?.('#characters') ? document.activeElement.dataset.lesson : null;
   $('characters').replaceChildren(...all.map((token, i) => {
-    const row = mastery.row(token), b = document.createElement('button'), active = current.includes(token);
+    const row = mastery.row(token), b = document.createElement('button'), active = learning || current.includes(token);
     b.textContent = token.replace(/[<>]/g, '');
     b.dataset.lesson = i + 1;
     if (active) b.dataset.level = row.box; else b.className = 'later';

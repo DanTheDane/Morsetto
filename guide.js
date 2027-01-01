@@ -6,7 +6,7 @@ const GUIDE = {
     'Learn the newest character of your Koch lesson. It is played again and again, with its code shown.',
     'Key it back on the paddle if you like; here keying is a help, not a test.',
     ['Start or pause with `Enter`, hear it again with `R`, change the speed with `↑` and `↓`.',
-      'Click a character below to make it your lesson. A lesson is its character and all those before it.',
+      'Click a character below to learn it instead. It also becomes your lesson in the Echo trainer, which is that character and all those before it.',
       'When you know it, practise it in the Echo trainer.'],
   ],
   echo: [
