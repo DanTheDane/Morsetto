@@ -24,7 +24,7 @@ h2 { font-size: 1.05rem; margin: 0; }
 a { color: var(--accent); }
 .soft { color: var(--soft); }
 
-button, select, textarea, input[type=text] { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .35rem .75rem; }
+button, select, textarea, input[type=text], input[type=number] { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .35rem .75rem; }
 button { cursor: pointer; }
 button:hover { border-color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -189,7 +189,7 @@ fieldset { border: 0; border-bottom: 1px solid var(--line); margin: 0 0 1rem; pa
 legend { font-weight: 600; padding: 0; margin-bottom: .4rem; }
 aside label > span { display: flex; justify-content: space-between; font-size: .92rem; }
 aside output { color: var(--soft); font-variant-numeric: tabular-nums; }
-aside select, aside textarea, aside input[type=text], aside input[type=range] { width: 100%; margin: .15rem 0 0; }
+aside select, aside textarea, aside input[type=text], aside input[type=number], aside input[type=range] { width: 100%; margin: .15rem 0 0; }
 aside label.check { display: flex; gap: .5rem; align-items: center; font-size: .92rem; }
 .keys { display: flex; gap: .5rem; align-items: center; font-size: .92rem; }
 .keys button { flex: 1; min-width: 0; }

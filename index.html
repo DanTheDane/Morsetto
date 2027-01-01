@@ -42,6 +42,8 @@
       <button>Check</button></form>
     <div id="controls">
       <button id="go" class="primary"></button>
+      <button id="hit">Hit <kbd>H</kbd></button>
+      <button id="miss">Miss <kbd>M</kbd></button>
       <button id="again">Play again <kbd>R</kbd></button>
       <button id="clear">Clear</button>
       <button id="endGame">End this game</button>
@@ -111,8 +113,9 @@
   </fieldset>
   <fieldset data-in="listen">
     <legend>Listening</legend>
-    <label><span>After each one</span><select id="after"><option value="go">Go on by itself</option><option value="wait">Wait for Enter</option><option value="type">I type what I heard</option></select></label>
+    <label><span>After each one</span><select id="after"><option value="go">Go on by itself</option><option value="mark">I mark myself</option><option value="type">I type what I heard</option></select></label>
     <label id="showRow"><span>Show the text</span><select id="show"><option value="sounding">While it sounds</option><option value="after">After it has sounded</option><option value="end">When I pause</option></select></label>
+    <label id="revealRow"><span>Show the text after, in ms</span><input type="number" id="revealMs" min="0" max="10000" step="100" inputmode="numeric"></label>
     <label class="check"><input type="checkbox" id="twice"> Play each one twice</label>
   </fieldset>
   <fieldset data-in="echo">

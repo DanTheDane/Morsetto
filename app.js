@@ -11,7 +11,7 @@ const DEFAULTS = {
   view: 'learn', sequence: 'm32', lesson: 2,
   wpm: 15, charGap: 3, wordGap: 7, adaptSpeed: false,
   set: 'lesson', own: [], echoContent: 'groups', listenContent: 'groups', size: '1', wordLength: 'any', region: 0, ownText: '', max: 0,
-  prompting: 'sound', repeats: 3, thinkSeconds: 5, after: 'go', show: 'after', twice: false,
+  prompting: 'sound', repeats: 3, thinkSeconds: 5, after: 'go', show: 'after', twice: false, revealMs: 1000,
   qsoKind: 'sota', qsoLevel: 'beginner', qsoShow: 'sounding', qsoCrib: true, myCall: '', myName: '', myQth: '', myRig: '', myAnt: '',
   guideOpen: true,
   game: 'invaders', startLevel: 1, pileupDifficulty: 'easy', morselDifficulty: 'easy', morselLength: 1, chainMode: 'chars', chainPrompt: 'show', caveCodes: true,
@@ -26,6 +26,7 @@ try {
   Object.assign(settings, stored, { version: DEFAULTS.version });
 } catch { /* damaged: the defaults */ }
 if (!GAMES[settings.game]) settings.game = DEFAULTS.game;
+if (settings.after === 'wait') settings.after = 'mark';       // "Wait for Enter" gave way to marking yourself
 if (!M32Morse.KOCH[settings.sequence]) settings.sequence = DEFAULTS.sequence;
 
 function change(values) {
@@ -37,7 +38,7 @@ function change(values) {
 
 // The inputs whose id is the name of a setting
 const INPUTS = ['wpm', 'charGap', 'wordGap', 'adaptSpeed', 'set', 'sequence', 'size', 'wordLength', 'region', 'ownText', 'max', 'prompting', 'repeats',
-  'thinkSeconds', 'after', 'show', 'twice', 'volume', 'pitch', 'ownPitch', 'signals', 'mode', 'ditPercent', 'dahPercent', 'latency', 'charPause',
+  'thinkSeconds', 'after', 'show', 'twice', 'revealMs', 'volume', 'pitch', 'ownPitch', 'signals', 'mode', 'ditPercent', 'dahPercent', 'latency', 'charPause',
   'qsoKind', 'qsoLevel', 'qsoShow', 'qsoCrib', 'myCall', 'myName', 'myQth', 'myRig', 'myAnt', 'startLevel', 'pileupDifficulty', 'morselDifficulty', 'morselLength', 'chainMode', 'chainPrompt', 'caveCodes'];
 const UNITS = { wpm: ' wpm', charGap: ' dits', wordGap: ' dits', volume: '', pitch: ' Hz', ditPercent: '%', dahPercent: '%', latency: '%', startLevel: '' };
 for (const [key, { name }] of Object.entries(M32Morse.KOCH)) $('sequence').add(new Option(name, key));
@@ -204,8 +205,9 @@ const io = {
   stop: () => node?.port.postMessage({ type: 'stop', listen: true }),
   signal: (ok) => play(settings.signals ? SIGNALS[ok] : [], false),
   settings: () => ({ prompt: settings.prompting, repeats: settings.repeats, thinkSeconds: settings.thinkSeconds, dit: 1.2 / settings.wpm,
-    max: settings.max, after: settings.after, twice: settings.twice, show: settings.show, gapSeconds: Math.max(settings.wordGap, settings.charGap + 4) * 1.2 / settings.wpm }),
+    max: settings.max, after: settings.after, twice: settings.twice, show: settings.show, revealSeconds: Math.min(10000, Math.max(0, settings.revealMs || 0)) / 1000, gapSeconds: Math.max(settings.wordGap, settings.charGap + 4) * 1.2 / settings.wpm }),
   changed: () => render(),
+  marked: (hit) => { tally.all++; if (hit) tally.right++; },
   now: () => performance.now() / 1000,
   timers: { set: (fn, seconds) => setTimeout(fn, seconds * 1000), clear: (id) => clearTimeout(id) },
 };
@@ -245,8 +247,7 @@ async function toggle() {
   if (settings.view === 'qso' && !corpus) return say('The list of stations could not be loaded. Reload the page.');
   if (settings.view === 'games') {
     say(toggleGame() || '');
-  } else if (practice.state === 'waiting') practice.next();
-  else if (practice.state === 'idle') { tally = { right: 0, all: 0 }; $('typed').value = ''; practice.start(); }
+  } else if (practice.state === 'idle') { tally = { right: 0, all: 0 }; $('typed').value = ''; practice.start(); }
   else practice.pause();
 }
 
@@ -303,6 +304,7 @@ document.addEventListener('keydown', (e) => {
     change({ wpm: Math.min(50, Math.max(5, settings.wpm + (e.code === 'ArrowUp' ? 1 : -1))) });
   } else if (e.code === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A' && !e.repeat) toggle();
   else if (e.key === 'r' && !e.repeat) practice?.again?.();
+  else if ((e.key === 'h' || e.key === 'm') && !e.repeat && settings.view === 'listen') practice?.grade?.(e.key === 'h');
   else if (e.key === 's' && !e.repeat && settings.view === 'games') practice?.skip?.();
 });
 document.addEventListener('keyup', (e) => {
@@ -326,7 +328,7 @@ function codeOf(tokens) {
   });
 }
 
-const PHASES = { prompt: 'Listen', answer: 'Key it', playing: 'Listen', waiting: 'Press Enter for the next one', typing: 'What was it?' };
+const PHASES = { prompt: 'Listen', answer: 'Key it', playing: 'Listen', thinking: 'What was it?', marking: 'Did you get it?', typing: 'What was it?' };
 
 const QSO_PHASES = { opening: 'Call CQ, or wait to be the one who answers', sending: 'Listen', expect: 'Your turn' };
 
@@ -358,17 +360,17 @@ function renderStage() {
   $('qso').hidden = $('crib').hidden = !qso;
   if (qso || game) { $('typing').hidden = $('again').hidden = $('clear').hidden = true; if (qso) renderQso(); else renderGame(); return; }
   const { view } = settings, p = practice, state = p?.state, running = p && state !== 'idle', listen = view === 'listen';
-  const typing = listen && settings.after === 'type';
+  const typing = listen && settings.after === 'type', marking = listen && settings.after === 'mark';
   let shown = null;
   if (running && p.revealed) shown = p.item.tokens;
-  else if (running && listen && !typing && settings.show === 'sounding') shown = p.item.tokens.slice(0, p.sounded);
+  else if (running && listen && !typing && !marking && settings.show === 'sounding') shown = p.item.tokens.slice(0, p.sounded);
   else if (!running && view === 'learn') shown = [lessonCharacters().at(-1)];
 
   $('phase').textContent = !p ? 'What you key appears here.'
     : state === 'idle' ? (p.finished ? 'Done.' : view === 'learn' ? `Hear and key the new character of lesson ${settings.lesson}.`
-      : listen ? (typing ? 'Type what you hear.' : 'Listen, and copy in your head or on paper.')
+      : listen ? (typing ? 'Type what you hear.' : marking ? 'Listen, then say if you got it: Hit or Miss.' : 'Listen, and copy in your head or on paper.')
       : settings.prompting === 'show' ? 'Key what you see.' : 'Repeat what you hear on the paddle.')
-    : state === 'verdict' ? (p.ok ? 'Right' : p.revealed && view !== 'learn' ? 'This is what it was' : 'Not quite. Again')
+    : state === 'verdict' ? (marking ? (p.ok ? 'Hit' : 'Missed: this is how it sounds') : p.ok ? 'Right' : p.revealed && view !== 'learn' ? 'This is what it was' : 'Not quite. Again')
     : PHASES[state] || '';
   const text = shown ? shown.join('') : '';
   $('prompt').textContent = !p ? free : shown ? text : running ? '?' : '';
@@ -378,7 +380,7 @@ function renderStage() {
   const keyed = running ? (listen ? (state === 'verdict' ? p.answer : '') : p.answer.join('')) : '';
   $('answer').className = state === 'verdict' ? (p.ok ? 'right' : 'wrong') : '';
   $('answer').replaceChildren(...(keyed ? [listen ? 'You typed ' : 'You keyed ', Object.assign(document.createElement('b'), { textContent: keyed })]
-    : state === 'verdict' ? ['No answer'] : []));
+    : state === 'verdict' && !marking ? ['No answer'] : []));
 
   $('typing').hidden = !typing;
   if (typing && running && lastState !== state) {
@@ -387,13 +389,15 @@ function renderStage() {
   }
   lastState = state;
   $('go').hidden = !p;
-  $('go').textContent = state === 'waiting' ? 'Next' : running ? 'Pause' : 'Start';
+  $('go').textContent = running ? 'Pause' : 'Start';
+  $('hit').hidden = $('miss').hidden = !(marking && running);
+  $('hit').disabled = $('miss').disabled = state !== 'marking';
   $('again').hidden = !running;
   $('again').querySelector('kbd').textContent = typing ? 'Ctrl+Enter' : 'R';
-  $('again').disabled = !['answer', 'waiting', 'typing'].includes(state);
+  $('again').disabled = !['answer', 'thinking', 'marking', 'typing'].includes(state);
   $('clear').hidden = !!p;
   $('tally').textContent = tally.all ? `${tally.right} of ${tally.all} right${listen ? '' : ' at the first try'}` : '';
-  const texts = listen && (!running || (settings.show !== 'end' && !typing)) ? p.done.map((item) => item.tokens.join('')) : [];
+  const texts = listen && (!running || marking || (settings.show !== 'end' && !typing)) ? p.done.map((item) => item.tokens.join('')) : [];
   $('transcript').textContent = texts.slice(-200).join(settings.listenContent === 'sentences' || settings.listenContent === 'qso' ? '  ·  ' : ' ');
   $('transcript').scrollTop = 1e6;
 }
@@ -447,7 +451,8 @@ function renderSettings() {
   $('wordLengthRow').hidden = kind !== 'words' && kind !== 'abbreviations';
   $('regionRow').hidden = kind !== 'calls';
   $('ownTextRow').hidden = kind !== 'own';
-  $('showRow').hidden = settings.after === 'type';
+  $('showRow').hidden = settings.after !== 'go';
+  $('revealRow').hidden = settings.after !== 'mark';
   $('straightNote').hidden = settings.mode !== 'straight';
   $('fine').hidden = settings.mode === 'straight';
   for (const out of document.querySelectorAll('[data-for]')) out.textContent = settings[out.dataset.for] + UNITS[out.dataset.for];
@@ -522,6 +527,8 @@ $('go').onclick = toggle;
 $('guide').open = settings.guideOpen;
 $('guide').addEventListener('toggle', () => { if ($('guide').open !== settings.guideOpen) change({ guideOpen: $('guide').open }); });
 $('again').onclick = () => practice?.again();
+$('hit').onclick = () => practice?.grade?.(true);
+$('miss').onclick = () => practice?.grade?.(false);
 $('endGame').onclick = endGame;
 $('clear').onclick = () => { free = ''; render(); };
 $('advance').querySelector('button').onclick = () => { setLesson(settings.lesson + 1); show('learn'); };

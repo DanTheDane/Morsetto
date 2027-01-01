@@ -20,8 +20,9 @@ const GUIDE = {
   ],
   listen: [
     'Characters, words, calls or sentences are played one after the other. Copy them in your head, on paper, or by typing.',
-    ['Under “After each one”, choose to go on by itself, to wait for `Enter`, or to type what you heard. Typed answers are checked and count in Progress.',
-      '“Show the text” decides when you see what was sent: while it sounds, after it, or only when you pause.',
+    ['Under “After each one”, choose to go on by itself, to mark yourself, or to type what you heard. Typed answers are checked and count in Progress.',
+      'Going on by itself: “Show the text” decides when you see what was sent: while it sounds, after it, or only when you pause.',
+      'Marking yourself: the text is shown after the delay you set. Then press `H` for a hit or `M` for a miss. A miss is played once more. Your hits count on the page, not in Progress.',
       '`Esc` pauses; `↑` and `↓` change the speed. This mode keeps playing when the window is in the background.'],
   ],
   qso: [

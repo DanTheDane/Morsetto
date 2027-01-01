@@ -140,11 +140,16 @@ test('listening: goes on by itself, each one twice if wanted', () => {
   p.pause(); assert.deepEqual(p.done.map((x) => x.text), ['cq']);
 });
 
-test('listening: waits for the learner, who may hear it again', () => {
-  const { p, log, wait } = listening(['cq', 'de'], { after: 'wait', show: 'end' });
-  p.start(); p.next(); p.played(); wait(60); assert.equal(p.state, 'waiting'); assert.equal(p.revealed, false);
-  p.again(); p.played(); p.next();
-  assert.deepEqual(log, ['play cq', 'play cq', 'play de']);
+test('listening, marking yourself: the text after the delay, then a hit goes on and a miss is heard once more', () => {
+  const { p, log, wait } = listening(['cq', 'de', 'k'], { after: 'mark', revealSeconds: 1.2 });
+  p.start(); p.grade(true); p.played(); assert.equal(p.state, 'thinking'); assert.equal(p.revealed, false);
+  p.again(); p.played(); wait(1.1); assert.equal(p.revealed, false);
+  wait(0.2); assert.equal(p.state, 'marking'); assert.equal(p.revealed, true);
+  p.again(); assert.equal(p.state, 'marking'); p.played(); wait(60); assert.equal(p.state, 'marking');
+  p.grade(true); wait(0.3);
+  p.played(); wait(1.2); p.grade(false); assert.equal(p.state, 'verdict'); p.played(); wait(1.5);
+  assert.deepEqual(log, ['play cq', 'play cq', 'play cq', 'play de', 'play de', 'play k']);
+  assert.deepEqual(p.done.map((x) => x.text), ['cq', 'de']);
 });
 
 test('listening and typing: right goes on, a miss is shown and heard once more', () => {

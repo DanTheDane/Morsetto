@@ -145,7 +145,7 @@ class Practice {
  *     settings() -> {after: 'go' | 'wait' | 'type', twice, show: 'sounding' | 'after' | 'end', gapSeconds, max}
  *     score(item, text) -> ok, record({item, answer, ok, latency, helped})
  *
- * States: idle -> playing -> (gap | waiting | typing -> verdict) -> playing ...
+ * States: idle -> playing -> (gap | thinking -> marking -> verdict | typing -> verdict) -> playing ...
  */
 class Listening {
   constructor(io) {
@@ -176,15 +176,21 @@ class Listening {
     this._set('idle');
   }
 
-  // Enter, or the button: the next one, if the run waits for it
-  next() {
-    if (this.state === 'waiting' || (this.state === 'verdict' && !this.playing)) this._new();
+  // Marking yourself: whether you got it, once the text is shown. A miss is played once more.
+  grade(hit) {
+    if (this.state !== 'marking') return;
+    this._timer(null);
+    this.ok = hit;
+    this.io.marked?.(hit);
+    this._set('verdict');
+    if (hit) this._timer(() => this._new(), 0.3);
+    else this._play(true);
   }
 
   again() {
-    if (this.state !== 'waiting' && this.state !== 'typing') return;
+    if (!['thinking', 'marking', 'typing'].includes(this.state)) return;
     if (this.state === 'typing') this.helped = true;
-    this._play();
+    this._play(this.state === 'marking');       // marking goes on while it plays again
   }
 
   _new() {
@@ -213,20 +219,26 @@ class Listening {
 
   played() {
     if (this.state === 'idle') return;
-    const { after, twice, show, gapSeconds } = this.io.settings();
+    const { after, twice, show, gapSeconds, revealSeconds } = this.io.settings();
     this.playing = false;
     this.sounded = this.item.tokens.length;
     if (this.state === 'verdict') { this._timer(() => this._new(), 1.5); return; }        // a miss, heard once more
+    if (this.state === 'marking') return;
     if (twice && this.times === 1) { this._timer(() => this._play(), gapSeconds); this._set('gap'); return; }
     if (after === 'type') {
       this.readyAt ??= this.io.now();
       this._set('typing');
       return;
     }
+    if (after === 'mark') {
+      this._timer(() => { this.done.push(this.item); this.revealed = true; this._set('marking'); }, revealSeconds);
+      this._set('thinking');
+      return;
+    }
     this.done.push(this.item);
     this.revealed = show !== 'end';
-    if (after === 'go') this._timer(() => this._new(), gapSeconds);
-    this._set(after === 'go' ? 'gap' : 'waiting');
+    this._timer(() => this._new(), gapSeconds);
+    this._set('gap');
   }
 
   typed() { this.firstAt ??= this.io.now(); }
